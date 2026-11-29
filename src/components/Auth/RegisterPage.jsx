@@ -5,6 +5,7 @@ import { SHOP_NAME, SHOP_PHONE, SHOP_PHONE_PRIMARY } from "../../config/shop";
 import { APP_BASE } from "../../config/paths";
 import "./LoginPage.css";
 import { tr, LanguageToggle } from '../../i18n/language';
+import jdLogo from '../../assets/jd-logo.png';
 
 // 0-4 score used for the strength bar under each password
 const passwordStrength = (value) => {
@@ -121,7 +122,7 @@ const RegisterPage = () => {
         {/* Brand side */}
         <div className="lp-brand">
           <div className="lp-logo">
-            <div className="lp-logo-badge" aria-hidden="true">🧺</div>
+            <div className="lp-logo-badge lp-logo-img"><img src={jdLogo} alt="J.D." /></div>
             <div>
               <h1 className="lp-shop-name">{SHOP_NAME}</h1>
               <p className="lp-tagline">{tr('Wholesale Vegetable & Fruit Traders', 'එළවළු හා පළතුරු තොග වෙළෙන්දෝ')}</p>
