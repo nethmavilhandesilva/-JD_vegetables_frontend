@@ -839,7 +839,7 @@ export default function SalesEntry(props) {
 }
 
 // lane: null = single bill; 'A' / 'B' = Bill 1 / Bill 2 of the Dual Bill system.
-// Only the active lane (the one last clicked or typed in) answers F1, F5, F9 and F2.
+// Only the active lane (the one last clicked or typed in) answers F1, F5, F8, F9 and F2.
 function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSetPrintMode, lane = null, isActiveLane = true, onActivate, onToggleDual }) {
     const laneVersion = useLaneVersion();
     const inLane = (s) => !lane || (lane === 'B') === isLaneB(s);
@@ -2837,10 +2837,16 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             }
             // Dual Bill: the other bill's panel ignores the function keys
             if (lane && !activeLaneRef.current) return;
-            // F9: tick / untick "Pack by pack"
-            if (e.key === "F9") {
+            // F8: tick / untick "Pack by pack"
+            if (e.key === "F8") {
                 e.preventDefault();
                 setPackMode(on => !on);
+                return;
+            }
+            // F9: tick / untick "Keep supplier + item on F5"
+            if (e.key === "F9") {
+                e.preventDefault();
+                setKeepOnHold(on => !on);
                 return;
             }
             if (selectedPrintedCustomer && e.key === "F5") {
@@ -3033,7 +3039,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                     />
                                                     <label htmlFor="keepOnHoldCheckbox" title={tr('After F5 the next bill starts with the last supplier code and item filled; the cursor goes to the customer code', 'F5 න් පසු ඊළඟ බිල්පත අවසන් සැපයුම්කරු කේතය සහ අයිතමය සමඟ ආරම්භ වේ; කර්සරය පාරිභෝගික කේතයට යයි')}
                                                         style={{ color: keepOnHold ? '#f472b6' : 'white', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                                                        {tr('Keep supplier + item on F5', 'F5 හිදී සැපයුම්කරු + අයිතමය තබන්න')}
+                                                        {tr('Keep supplier + item on F5', 'F5 හිදී සැපයුම්කරු + අයිතමය තබන්න')} <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>(F9)</span>
                                                     </label>
                                                     <input
                                                         type="checkbox"
@@ -3043,7 +3049,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                         style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#facc15', marginLeft: '12px' }}
                                                     />
                                                     <label htmlFor="packModeCheckbox" style={{ color: 'white', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                                                        {tr('Pack by pack', 'මල්ලෙන් මල්ල')} <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>(F9)</span>
+                                                        {tr('Pack by pack', 'මල්ලෙන් මල්ල')} <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>(F8)</span>
                                                     </label>
                                                     {/* Optional second paper with each pack's weight (any bill that has packs) */}
                                                     {(

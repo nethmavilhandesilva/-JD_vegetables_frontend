@@ -220,6 +220,33 @@ export default function AccountsModal({ isOpen, onClose }) {
             setSavingLoan(false);
         }
     };
+    // Inside a customer: "+ New loan" row adds a loan (a credit bill) to the selected customer
+    const [custLoan, setCustLoan] = useState(emptyLoan);
+    const saveCustomerLoan = async () => {
+        if (savingLoan) return;
+        const code = String(selectedCode || '').trim().toUpperCase();
+        const amount = Number(custLoan.amount);
+        if (!Number.isFinite(amount) || amount <= 0) { setSettleMsg({ type: 'error', text: tr('Enter the loan amount.', 'ණය මුදල ඇතුළත් කරන්න.') }); return; }
+        setSavingLoan(true);
+        try {
+            await api.post('/accounts/customer-loans', {
+                customer_code: code, amount, loan_date: custLoan.loan_date || today(), ref_no: custLoan.ref_no.trim() || null,
+            });
+            setCustLoan(emptyLoan());
+            setSettleMsg({ type: 'ok', text: tr(`Loan Rs. ${money(amount)} added for ${code}.`, `${code} සඳහා රු. ${money(amount)} ණය එක් කරන ලදී.`) });
+            reloadCustomer();
+        } catch (err) {
+            setSettleMsg({ type: 'error', text: apiError(err, tr('Could not save the loan.', 'ණය සුරැකීමට නොහැකි විය.')) });
+        } finally {
+            setSavingLoan(false);
+        }
+    };
+    const custLoanKeyDown = (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        e.stopPropagation();
+        saveCustomerLoan();
+    };
     const loanKeyDown = (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
@@ -591,6 +618,30 @@ export default function AccountsModal({ isOpen, onClose }) {
                                             <th></th>
                                         </tr></thead>
                                         <tbody>
+                                            {customerTab === 'credit' && (
+                                                <tr style={{ background: '#fff8e1' }}>
+                                                    <td>
+                                                        <input type="date" className="form-control form-control-sm" value={custLoan.loan_date} onKeyDown={custLoanKeyDown}
+                                                            onChange={e => setCustLoan(f => ({ ...f, loan_date: e.target.value }))} />
+                                                    </td>
+                                                    <td>
+                                                        <input className="form-control form-control-sm fw-bold" placeholder={tr('+ New loan: ref / bill no', '+ නව ණය: යොමු / බිල් අංකය')}
+                                                            value={custLoan.ref_no} onKeyDown={custLoanKeyDown} onChange={e => setCustLoan(f => ({ ...f, ref_no: e.target.value }))} />
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" step="any" min="0" className="form-control form-control-sm text-end" placeholder={tr('Amount', 'මුදල')}
+                                                            value={custLoan.amount} onKeyDown={custLoanKeyDown} onChange={e => setCustLoan(f => ({ ...f, amount: e.target.value }))} />
+                                                    </td>
+                                                    <td></td>
+                                                    <td className="text-end fw-bold text-danger">{custLoan.amount ? money(custLoan.amount) : ''}</td>
+                                                    <td></td>
+                                                    <td>
+                                                        <button type="button" className="btn btn-sm btn-success fw-bold text-nowrap" disabled={savingLoan} onClick={saveCustomerLoan}>
+                                                            {savingLoan ? '...' : tr('Add', 'එක් කරන්න')}
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            )}
                                             {shownCustomerBills.length === 0 && <tr><td colSpan={7} className="text-center text-muted py-3">{customerTab === 'received' ? tr('No settled bills.', 'පියවූ බිල්පත් නැත.') : tr('No open bills.', 'ණය බිල්පත් නැත.')}</td></tr>}
                                             {shownCustomerBills.map(b => (
                                                 <React.Fragment key={b.key}>
