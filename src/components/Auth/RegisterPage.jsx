@@ -125,7 +125,7 @@ const RegisterPage = () => {
             <div className="lp-logo-badge lp-logo-img"><img src={jdLogo} alt="J.D." /></div>
             <div>
               <h1 className="lp-shop-name">{SHOP_NAME}</h1>
-              <p className="lp-tagline">{tr('Wholesale Vegetable & Fruit Traders', 'එළවළු හා පළතුරු තොග වෙළෙන්දෝ')}</p>
+              <p className="lp-tagline">{tr('Wholesale Vegetable Traders', 'එළවළු තොග වෙළෙන්දෝ')}</p>
             </div>
           </div>
 

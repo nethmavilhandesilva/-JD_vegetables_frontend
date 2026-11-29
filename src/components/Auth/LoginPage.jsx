@@ -10,17 +10,17 @@ import jdLogo from "../../assets/jd-logo.png";
 // x / y = position in the pile (% of the scene), s = size (px), r = tilt (deg),
 // d = parallax depth (how far it moves with the mouse), z = stacking order.
 const PILE = [
-  { e: "🍍", name: ['Pineapple', 'අන්නාසි'], x: 50, y: 6, s: 92, r: -4, d: 10, z: 1 },
-  { e: "🥬", name: ['Cabbage', 'ගෝවා'], x: 27, y: 22, s: 86, r: -18, d: 14, z: 2 },
-  { e: "🍌", name: ['Banana', 'කෙසෙල්'], x: 73, y: 20, s: 84, r: 16, d: 14, z: 2 },
-  { e: "🥕", name: ['Carrot', 'කැරට්'], x: 36, y: 34, s: 76, r: -38, d: 18, z: 3 },
-  { e: "🥕", name: ['Carrot', 'කැරට්'], x: 62, y: 33, s: 70, r: 30, d: 18, z: 3 },
-  { e: "🥬", name: ['Cabbage', 'ගෝවා'], x: 84, y: 38, s: 66, r: 22, d: 16, z: 3 },
-  { e: "🍅", name: ['Tomato', 'තක්කාලි'], x: 18, y: 42, s: 64, r: -8, d: 22, z: 4 },
+  { e: "🌽", name: ['Corn', 'බඩ ඉරිඟු'], x: 50, y: 4, s: 88, r: -6, d: 10, z: 1 },
+  { e: "🥬", name: ['Cabbage', 'ගෝවා'], x: 26, y: 20, s: 86, r: -18, d: 14, z: 2 },
+  { e: "🍆", name: ['Brinjal', 'වම්බටු'], x: 74, y: 16, s: 82, r: 18, d: 14, z: 2 },
+  { e: "🥕", name: ['Carrot', 'කැරට්'], x: 37, y: 32, s: 76, r: -38, d: 18, z: 3 },
+  { e: "🥒", name: ['Cucumber', 'පිපිඤ්ඤා'], x: 63, y: 32, s: 70, r: 28, d: 18, z: 3 },
+  { e: "🥦", name: ['Broccoli', 'බ්‍රොකොලි'], x: 85, y: 38, s: 64, r: 14, d: 16, z: 3 },
+  { e: "🍅", name: ['Tomato', 'තක්කාලි'], x: 17, y: 42, s: 64, r: -8, d: 22, z: 4 },
   { e: "🥔", name: ['Potato', 'අර්තාපල්'], x: 44, y: 46, s: 66, r: 12, d: 24, z: 4 },
-  { e: "🍅", name: ['Tomato', 'තක්කාලි'], x: 58, y: 47, s: 70, r: 6, d: 24, z: 5 },
-  { e: "🥔", name: ['Potato', 'අර්තාපල්'], x: 76, y: 50, s: 60, r: -14, d: 22, z: 4 },
-  { e: "🍅", name: ['Tomato', 'තක්කාලි'], x: 31, y: 52, s: 58, r: 10, d: 26, z: 5 },
+  { e: "🫑", name: ['Capsicum', 'මාළු මිරිස්'], x: 58, y: 46, s: 64, r: 6, d: 24, z: 5 },
+  { e: "🧅", name: ['Onion', 'ලූනු'], x: 76, y: 50, s: 58, r: -10, d: 22, z: 4 },
+  { e: "🌶️", name: ['Chilli', 'මිරිස්'], x: 31, y: 52, s: 54, r: 24, d: 26, z: 5 },
 ];
 
 const greeting = () => {
@@ -131,13 +131,13 @@ const LoginPage = () => {
             </div>
             <div>
               <h1 className="lp-shop-name">{SHOP_NAME}</h1>
-              <p className="lp-tagline">{tr('Wholesale Vegetable & Fruit Traders', 'එළවළු හා පළතුරු තොග වෙළෙන්දෝ')}</p>
+              <p className="lp-tagline">{tr('Wholesale Vegetable Traders', 'එළවළු තොග වෙළෙන්දෝ')}</p>
             </div>
           </div>
 
           <div className="lp-hero-text">
             <span className="lp-pill">🌿 {tr('Fresh from the farm, every day', 'සෑම දිනකම ගොවිපළෙන් නැවුම්ව')}</span>
-            <p className="lp-headline">{tr('Vegetable & Fruit Stock System', 'තොග කළමනාකරණ පද්ධතිය')}</p>
+            <p className="lp-headline">{tr('Vegetable Stock System', 'එළවළු තොග කළමනාකරණ පද්ධතිය')}</p>
             <p className="lp-sub">{tr('GRN, sales, farmer loans and daily reports — all in one place.', 'GRN, විකුණුම්, ගොවි ණය සහ දෛනික වාර්තා — සියල්ල එකම තැනකින්.')}</p>
           </div>
 
