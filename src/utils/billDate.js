@@ -13,6 +13,18 @@ export const billDate = (value = new Date()) => {
     return `${dd}/${mm}/${d.getFullYear()}`;
 };
 
-// Total Kuliya of the records on a bill (printed on bills as "Bag Cost")
+// BOX items (item name with "box" in any case, e.g. "Mango (Box)", "BOX GRAPES") have no bag
+// cost: their Kuliya is not printed or charged on any bill.
+export const isBoxItem = (record) => /box/i.test(String(record?.item_name ?? ''));
+
+// Kuliya (bag cost) of one record on a bill: 0 for BOX items
+export const billKuliya = (record) => (isBoxItem(record) ? 0 : (parseFloat(record?.Kuliya) || 0));
+
+// Total Kuliya of the records on a bill (printed on bills as "Bag Cost"), BOX items left out
 export const totalKuliya = (records = []) =>
-    records.reduce((sum, r) => sum + (parseFloat(r.Kuliya) || 0), 0);
+    records.reduce((sum, r) => sum + billKuliya(r), 0);
+
+// Print the "Bag Cost" line? Hidden only when every bag cost on the bill is from BOX items
+// (total 0 and the bill has a BOX item); otherwise shown as before.
+export const showBagCostLine = (records = []) =>
+    totalKuliya(records) !== 0 || !records.some(isBoxItem);

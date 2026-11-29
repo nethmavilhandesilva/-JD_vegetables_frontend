@@ -1,5 +1,6 @@
 import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n/language';
+import { billKuliya, showBagCostLine } from '../utils/billDate';
 // src/components/BillTemplates.jsx
 
 // Small "Credit" / "Cash" note at the bottom of the bill. paymentType 'Y' = credit,
@@ -101,13 +102,13 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globa
                 price_per_kg: parseFloat(s.price_per_kg) || 0,
                 packs: parseInt(s.packs) || 0,
                 CustomerPackCost: parseFloat(s.CustomerPackCost) || 0,
-                Kuliya: parseFloat(s.Kuliya) || 0
+                Kuliya: billKuliya(s) // 0 for BOX items
             });
         } else {
             const existing = groupedById.get(id);
             existing.weight += parseFloat(s.weight) || 0;
             existing.packs += parseInt(s.packs) || 0;
-            existing.Kuliya += parseFloat(s.Kuliya) || 0;
+            existing.Kuliya += billKuliya(s);
         }
     });
 
@@ -265,10 +266,10 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globa
     <td style="text-align:right;">${formatNumber(totalPackCost.toFixed(2))}</td>
 </tr>` : ''}
 
-<tr>
+${showBagCostLine(salesData) ? `<tr>
     <td style="font-size:14px;">${tr('Bag Cost', 'මලු වියදම')}:</td>
     <td style="text-align:right;">${formatNumber(totalKuliyaSum.toFixed(2))}</td>
-</tr>
+</tr>` : ''}
                 <tr>
                     <td style="padding-top:10px;">${tr('Total', 'එකතුව')}:</td>
                     <td style="text-align:right; padding-top:10px;">
@@ -322,13 +323,13 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
                 price_per_kg: parseFloat(s.price_per_kg) || 0,
                 packs: parseInt(s.packs) || 0,
                 CustomerPackCost: parseFloat(s.CustomerPackCost) || 0,
-                Kuliya: parseFloat(s.Kuliya) || 0
+                Kuliya: billKuliya(s) // 0 for BOX items
             });
         } else {
             const existing = groupedById.get(id);
             existing.weight += parseFloat(s.weight) || 0;
             existing.packs += parseInt(s.packs) || 0;
-            existing.Kuliya += parseFloat(s.Kuliya) || 0;
+            existing.Kuliya += billKuliya(s);
         }
     });
 
@@ -520,7 +521,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
             <div class="totals-section">
                 <div class="total-row"><span>${tr('Items Total', 'භාණ්ඩ එකතුව')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(totalSales)}</span></div>
                 ${totalPackCost > 0 ? `<div class="total-row"><span>${tr('Bags', 'මලු')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(totalPackCost)}</span></div>` : ''}
-                <div class="total-row"><span>${tr('Bag Cost', 'මලු වියදම')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(totalKuliya)}</span></div>
+                ${showBagCostLine(salesData) ? `<div class="total-row"><span>${tr('Bag Cost', 'මලු වියදම')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(totalKuliya)}</span></div>` : ''}
                 ${globalLoanAmount !== 0 ? `<div class="total-row"><span>${tr('Previous Loan', 'පෙර ණය')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(Math.abs(globalLoanAmount))}</span></div>` : ''}
                 <div class="net-total">
                     <span>${tr('Total Amount Payable', 'මුළු ගෙවිය යුතු මුදල')}:</span>

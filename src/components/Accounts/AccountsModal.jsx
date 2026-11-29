@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 import SupplierLineEditModal from '../Suppliers/SupplierLineEditModal';
+import { billKuliya } from '../../utils/billDate';
 
 // Accounts (bottom navigation bar)
 //  - Customers: customer codes + full names from the sales table -> full bill details
@@ -15,7 +16,8 @@ const num = (v) => {
 const money = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const kg = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 // Same as the customer bill: weight x price + bags x bag price + kuliya
-const customerLineTotal = (r) => num(r.weight) * num(r.price_per_kg) + num(r.packs) * num(r.CustomerPackCost) + num(r.Kuliya);
+// Kuliya via billKuliya: BOX items have no bag cost, same as the printed bills
+const customerLineTotal = (r) => num(r.weight) * num(r.price_per_kg) + num(r.packs) * num(r.CustomerPackCost) + billKuliya(r);
 const apiError = (err, fallback) => {
     const errors = err?.response?.data?.errors;
     if (errors) return Object.values(errors).flat().join(' ');
@@ -141,7 +143,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                 lines,
                 weight: lines.reduce((s, l) => s + num(l.weight), 0),
                 packs: lines.reduce((s, l) => s + num(l.packs), 0),
-                kuliya: lines.reduce((s, l) => s + num(l.Kuliya), 0),
+                kuliya: lines.reduce((s, l) => s + billKuliya(l), 0),
                 total: lines.reduce((s, l) => s + customerLineTotal(l), 0),
                 // Settlements are saved against bill date + bill no
                 settleKey: lines[0].bill_no ? `${String(lines[0].Date || '').slice(0, 10)}|${lines[0].bill_no}` : null,

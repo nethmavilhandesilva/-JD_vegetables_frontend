@@ -3,7 +3,7 @@
 // (components/Reports/supplierfinalreport.jsx), so both print exactly the same bill.
 import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n/language';
-import { billDate, totalKuliya } from './billDate';
+import { billDate, totalKuliya, showBagCostLine } from './billDate';
 
 // Advance and Hire on every supplier bill: bold black text (no box), so
 // the amounts taken off the bill stand out. `lines` = [[label, amountText], ...].
@@ -354,7 +354,7 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
             <div class="totals-section">
                 <div class="total-row"><span>${tr('Grand Total', 'මුළු එකතුව')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(grandTotalSales)}</span></div>
                 ${grandTotalPackCost > 0 ? `<div class="total-row"><span>${tr('Bags', 'මලු')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(grandTotalPackCost)}</span></div>` : ''}
-                <div class="total-row"><span>${tr('Bag Cost', 'මලු වියදම')}:</span><span>${tr('Rs.', 'රු.')} +${formatNumber(grandKuliya)}</span></div>
+                ${showBagCostLine(supplierDetails) ? `<div class="total-row"><span>${tr('Bag Cost', 'මලු වියදම')}:</span><span>${tr('Rs.', 'රු.')} +${formatNumber(grandKuliya)}</span></div>` : ''}
                 <div style="color: #000 !important; font-weight: 900 !important;">
                     <div style="display: flex; justify-content: space-between; color: #000 !important; font-weight: 900 !important; font-size: 0.9em;"><span style="color: #000 !important; font-weight: 900 !important;">${tr('Advance', 'අත්තිකාරම්')}:</span><span style="color: #000 !important; font-weight: 900 !important;">${tr('Rs.', 'රු.')} -${formatNumber(grandAdvanceAmount)}</span></div>
                     <div style="display: flex; justify-content: space-between; color: #000 !important; font-weight: 900 !important; font-size: 0.9em;"><span style="color: #000 !important; font-weight: 900 !important;">${tr('Hire', 'කුලී')}:</span><span style="color: #000 !important; font-weight: 900 !important;">${tr('Rs.', 'රු.')} -${formatNumber(hireAmount)}</span></div>
@@ -726,10 +726,11 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
           <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr('Total value of this bill', 'මෙම බිලට මුළු අගය')}:</td>
           <td style="text-align:right;"><span style="border-bottom:2px solid #000; font-size:${fontSizeTotal}; padding:5px 10px;">${(totalsupplierSales.toFixed(2))}</span></td>
          </tr>
+        ${showBagCostLine(supplierDetails) ? `
         <tr>
           <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr('Bag Cost', 'මලු වියදම')}:</td>
           <td style="text-align:right;"><span style="font-size:${fontSizeTotal}; padding:5px 10px;">${totalKuliya(supplierDetails).toFixed(2)}</span></td>
-        </tr>
+        </tr>` : ''}
         ${totalCustomerPackCost > 0 ? `
         <tr>
           <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr('Bags', 'මලු')}:</td>

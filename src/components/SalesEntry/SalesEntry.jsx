@@ -9,6 +9,7 @@ import ImagePreviewModal from '../ImagePreviewModal';
 import { SHOP_PHONE } from '../../config/shop';
 import { BACKEND_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
+import { billKuliya } from '../../utils/billDate';
 import { combineCustomerBillLines, enteredWeight } from '../../utils/combineCustomerBillLines';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n/language';
@@ -425,7 +426,7 @@ const SalesSummaryFooter = ({ sales, formatDecimal }) => {
             acc.billTotal += (weight * price);
             acc.totalBagPrice += (packs * packCost);
             acc.totalLabour += (packs * packLabour);
-            acc.totalKuliya += parseFloat(s.Kuliya) || 0;
+            acc.totalKuliya += billKuliya(s); // 0 for BOX items
             return acc;
         }, { billTotal: 0, totalBagPrice: 0, totalLabour: 0, totalKuliya: 0 });
     }, [sales]);
@@ -1691,7 +1692,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
 
     const salesTotal = displayedSales.reduce((sum, s) => sum + ((parseFloat(s.weight) || 0) * (parseFloat(s.price_per_kg) || 0)), 0);
     const packCostTotal = displayedSales.reduce((sum, s) => sum + ((parseFloat(s.CustomerPackCost) || 0) * (parseFloat(s.packs) || 0)), 0);
-    const kuliyaTotal = displayedSales.reduce((sum, s) => sum + (parseFloat(s.Kuliya) || 0), 0);
+    const kuliyaTotal = displayedSales.reduce((sum, s) => sum + billKuliya(s), 0); // BOX items: no bag cost
     const totalSalesValue = salesTotal + packCostTotal + kuliyaTotal;
 
     const handleInputChange = (field, value) => {
@@ -2697,7 +2698,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             const price = parseFloat(s.price_per_kg) || 0;
             const packs = parseInt(s.packs) || 0;
             const packCost = parseFloat(s.CustomerPackCost) || 0;
-            const kuliya = parseFloat(s.Kuliya) || 0;
+            const kuliya = billKuliya(s); // 0 for BOX items, as on the printed bill
             return sum + (weight * price) + (packs * packCost) + kuliya;
         }, 0);
 

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { SHOP_PHONE, SHOP_TAGLINE } from '../../config/shop';
 import { STORAGE_URL } from '../../config/paths';
 import { tr } from '../../i18n/language';
-import { billDate, totalKuliya } from '../../utils/billDate';
+import { billDate, totalKuliya, showBagCostLine } from '../../utils/billDate';
 import { supplierChargesBoxRow } from '../../utils/supplierBillPrint';
 
 const SupplierReport = () => {
@@ -628,10 +628,11 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
           <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr('Total value of this bill', 'මෙම බිලට මුළු අගය')}:</td>
           <td style="text-align:right;"><span style="border-bottom:2px solid #000; font-size:${fontSizeTotal}; padding:5px 10px;">${(totalsupplierSales.toFixed(2))}</span></td>
         </tr>
+        ${showBagCostLine(supplierDetails) ? `
         <tr>
           <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr('Bag Cost', 'මලු වියදම')}:</td>
           <td style="text-align:right;"><span style="font-size:${fontSizeTotal}; padding:5px 10px;">${totalKuliya(supplierDetails).toFixed(2)}</span></td>
-        </tr>
+        </tr>` : ''}
 
         ${(parseFloat(paymentAmount) || 0) > 0 ? `
         <tr style="font-size:18px;">
