@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 import SupplierLineEditModal from '../Suppliers/SupplierLineEditModal';
+import ChequesPanel from './ChequesPanel';
 import { billKuliya } from '../../utils/billDate';
 
 // Accounts (bottom navigation bar)
 //  - Customers: customer codes + full names from the sales table -> full bill details
 //  - Suppliers: supplier codes from the sales table -> each supplier bill no and its total
 //  - Workers:   simple data entry (workers table)
+//  - Cheques:   customer cheques, in cheque date order (ChequesPanel.jsx)
 
 const num = (v) => {
     const n = parseFloat(v);
@@ -44,7 +46,7 @@ const styles = `
 
 export default function AccountsModal({ isOpen, onClose }) {
     const navigate = useNavigate();
-    // view: home | customers | customer | suppliers | supplier | workers
+    // view: home | customers | customer | suppliers | supplier | workers | cheques
     const [view, setView] = useState('home');
     const [selectedCode, setSelectedCode] = useState(null);
     const [search, setSearch] = useState('');
@@ -403,6 +405,7 @@ export default function AccountsModal({ isOpen, onClose }) {
         suppliers: tr('Suppliers', 'සැපයුම්කරුවන්'),
         supplier: `${tr('Supplier', 'සැපයුම්කරු')}: ${selectedCode}`,
         workers: tr('Workers', 'සේවකයින්'),
+        cheques: tr('Cheques', 'චෙක්පත්'),
     };
 
     const searchBox = (placeholder) => (
@@ -438,15 +441,16 @@ export default function AccountsModal({ isOpen, onClose }) {
                         {error && <div className="alert alert-danger py-2">{error}</div>}
                         {loading && <div className="text-center text-muted py-3">{tr('Loading...', 'පූරණය වෙමින්...')}</div>}
 
-                        {/* ---------- HOME: three options ---------- */}
+                        {/* ---------- HOME: four options ---------- */}
                         {view === 'home' && (
                             <div className="row g-3 py-3">
                                 {[
                                     ['customers', 'groups', tr('Customers', 'පාරිභෝගිකයින්'), tr('Bill details of every customer', 'සෑම පාරිභෝගිකයෙකුගේම බිල්පත් විස්තර')],
                                     ['suppliers', 'local_shipping', tr('Suppliers', 'සැපයුම්කරුවන්'), tr('Bill numbers and totals', 'බිල් අංක සහ එකතු')],
                                     ['workers', 'badge', tr('Workers', 'සේවකයින්'), tr('Add and manage workers', 'සේවකයින් එක් කිරීම සහ කළමනාකරණය')],
+                                    ['cheques', 'payments', tr('Cheques', 'චෙක්පත්'), tr('Enter and view cheques', 'චෙක්පත් ඇතුළත් කිරීම සහ බැලීම')],
                                 ].map(([key, icon, label, sub]) => (
-                                    <div className="col-12 col-md-4" key={key}>
+                                    <div className="col-12 col-sm-6 col-lg-3" key={key}>
                                         <button type="button" className="pick-card" onClick={() => go(key)}>
                                             <i className="material-icons">{icon}</i>
                                             <div className="fs-4 fw-bold mt-2" style={{ color: '#1b5e20' }}>{label}</div>
@@ -882,6 +886,9 @@ export default function AccountsModal({ isOpen, onClose }) {
                                 </div>
                             </>
                         )}
+
+                        {/* ---------- CHEQUES ---------- */}
+                        {view === 'cheques' && <ChequesPanel />}
 
                         {/* ---------- WORKERS ---------- */}
                         {view === 'workers' && (
