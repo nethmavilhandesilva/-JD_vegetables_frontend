@@ -142,6 +142,8 @@ export default function AccountsModal({ isOpen, onClose }) {
                 date: lines[0].Date || null,
                 printed: !!key && lines.some(l => l.bill_printed === 'Y'),
                 credit: lines.some(l => l.credit_transaction === 'Y'),
+                // Every record entered as Cash on Sales Entry (is_cash from the server): fully received
+                cashBill: !!lines[0].bill_no && lines.every(l => num(l.is_cash) === 1),
                 lines,
                 weight: lines.reduce((s, l) => s + num(l.weight), 0),
                 packs: lines.reduce((s, l) => s + num(l.packs), 0),
@@ -164,7 +166,9 @@ export default function AccountsModal({ isOpen, onClose }) {
             })))
             .map(b => {
                 const settlements = b.settleKey ? (customerDetail.settlements || []).filter(x => x.bill_key === b.settleKey) : [];
-                const received = settlements.reduce((s, x) => s + num(x.amount), 0) + num(b.prepaid);
+                const settledAmount = settlements.reduce((s, x) => s + num(x.amount), 0);
+                // Cash bill: payments already entered for it are part of its total, not extra
+                const received = b.cashBill ? Math.max(settledAmount, b.total) : settledAmount + num(b.prepaid);
                 // Settled: received covers the total, or closed with a smaller amount ("fully settle")
                 const closed = settlements.some(x => x.closes_bill);
                 const fullyReceived = !!b.settleKey && b.total > 0 && (closed || received >= b.total - 0.009);
@@ -651,6 +655,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                         <td className="text-nowrap">{b.date ? String(b.date).slice(0, 10) : '—'}</td>
                                                         <td>
                                                             {b.billNo || <span className="text-muted">{tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}</span>}
+                                                            {b.cashBill && <span className="badge bg-success ms-2">{tr('Cash', 'මුදල්')}</span>}
                                                             {b.loan && <span className="badge bg-warning text-dark ms-2">{tr('Loan entry', 'ණය ඇතුළත් කිරීම')}</span>}
                                                             {b.pageBill && <span className="badge bg-info text-dark ms-2">{tr('Customer bill', 'පාරිභෝගික බිල')}{b.prepaid > 0 ? ` · ${tr('paid with bill', 'බිල සමඟ ගෙවූ')} ${money(b.prepaid)}` : ''}</span>}
                                                         </td>
@@ -809,6 +814,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                                 <div className="table-responsive">
                                     <table className="table table-sm table-bordered align-middle bg-white mb-0">
                                         <thead><tr>
+                                            <th>{tr('Date', 'දිනය')}</th>
                                             <th>{tr('Bill No', 'බිල් අංකය')}</th>
                                             <th>{tr('Status', 'තත්ත්වය')}</th>
                                             <th className="text-end">{tr('Records', 'වාර්තා')}</th>
@@ -821,13 +827,14 @@ export default function AccountsModal({ isOpen, onClose }) {
                                             <th className="text-end">{tr('Net (Rs.)', 'ශුද්ධ (රු.)')}</th>
                                         </tr></thead>
                                         <tbody>
-                                            {(supplierDetail.bills || []).length === 0 && <tr><td colSpan={10} className="text-center text-muted py-3">{tr('No records.', 'වාර්තා නොමැත.')}</td></tr>}
+                                            {(supplierDetail.bills || []).length === 0 && <tr><td colSpan={11} className="text-center text-muted py-3">{tr('No records.', 'වාර්තා නොමැත.')}</td></tr>}
                                             {(supplierDetail.bills || []).map(b => {
                                                 const key = b.bill_no || 'unprinted';
                                                 const isOpenRow = !!openBills[key];
                                                 return (
                                                     <React.Fragment key={key}>
                                                         <tr className="clickable" onClick={() => setOpenBills(prev => ({ ...prev, [key]: !prev[key] }))} title={tr('Click to see the lines', 'පේළි බැලීමට ක්ලික් කරන්න')}>
+                                                            <td className="text-nowrap">{b.date ? String(b.date).slice(0, 10) : '—'}</td>
                                                             <td className="fw-bold">{isOpenRow ? '▾' : '▸'} {b.bill_no || tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}</td>
                                                             <td><span className={`badge ${b.printed ? 'bg-success' : 'bg-warning text-dark'}`}>{b.printed ? tr('Printed', 'මුද්‍රිත') : tr('Unprinted', 'මුද්‍රණය නොකළ')}</span></td>
                                                             <td className="text-end">{b.records}</td>
@@ -840,12 +847,13 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                             <td className="text-end fw-bold">{money(b.net ?? b.total)}</td>
                                                         </tr>
                                                         {isOpenRow && (
-                                                            <tr><td colSpan={10} className="p-0">
+                                                            <tr><td colSpan={11} className="p-0">
                                                                 <table className="table table-sm mb-0" style={{ background: '#f9fbe7' }}>
                                                                     <tbody>
                                                                         {b.lines.map(l => (
                                                                             <tr key={`${l.source || ''}-${l.id}`}>
-                                                                                <td className="ps-4">{l.item_name}</td>
+                                                                                <td className="ps-4 text-nowrap">{l.Date ? String(l.Date).slice(0, 10) : '—'}</td>
+                                                                                <td>{l.item_name}</td>
                                                                                 <td>{tr('Customer', 'පාරිභෝගික')}: {l.customer_code}</td>
                                                                                 <td className="text-end">{kg(l.SupplierWeight ?? l.weight)} kg</td>
                                                                                 <td className="text-end">× {money(l.SupplierPricePerKg)}</td>
