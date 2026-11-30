@@ -404,8 +404,8 @@ const LoanManager = () => {
                                         {' '}
                                         {type === 'old' && tr('Cus Settle Loans', 'වෙළෙන්දාගේ ලාද පරණ නය')}
                                         {type === 'today' && tr('Cus Loans', 'වෙළෙන්දාගේ අද දින නය ගැනීම')}
-                                        {type === 'farmer_old' && tr('Farmers Settle Loans', 'ගොවියා ලාද පරණ නය')}
-                                        {type === 'farmer_today' && tr('Farmers Loans', 'ගොවියා අද දින නය ගැනීම')}
+                                        {type === 'farmer_old' && tr('Farmers Loans', 'ගොවියා ලාද පරණ නය')}
+                                        {type === 'farmer_today' && tr('Farmers Settle Loans', 'ගොවියා අද දින නය ගැනීම')}
                                         {type === 'ingoing' && tr('Other income', 'වෙනත් ලාභීම/ආදායම්')}
                                         {type === 'outgoing' && tr('Expenses', 'වි‍යදම්')}
                                         {type === 'returns' && 'Returns'}
