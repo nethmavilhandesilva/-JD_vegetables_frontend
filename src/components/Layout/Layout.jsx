@@ -305,13 +305,20 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
             {!shouldHideNavbar && (
                 <nav className="navbar navbar-dark fixed-bottom layout-bottom-nav" style={{ backgroundColor: '#004d00', width: '100%', zIndex: 1030 }}>
                     <div className="container-fluid d-flex flex-nowrap justify-content-start align-items-center">
+                        {/* Text box shown as dots, not type="password": on every page Chrome took this for a
+                            login form and filled the saved user ID into the box before it (e.g. a search box) */}
                         <input
-                            type="password"
+                            type="text"
+                            name="bottom-bar-code"
+                            autoComplete="off"
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             placeholder={tr('Enter password', 'මුරපදය')}
                             value={bottomPassword}
                             onChange={handleBottomPasswordChange}
                             className="form-control form-control-sm me-3"
-                            style={{ width: '100px', backgroundColor: '#003300', color: '#fff', border: '1px solid #66bb6a' }}
+                            style={{ width: '100px', backgroundColor: '#003300', color: '#fff', border: '1px solid #66bb6a', WebkitTextSecurity: 'disc' }}
                         />
                         
                         {/* Bottom Navigation Buttons */}

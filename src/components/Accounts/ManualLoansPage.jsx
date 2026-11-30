@@ -189,7 +189,7 @@ export default function ManualLoansPage({ type }) {
                     <button type="button" className={`btn fw-bold ${tab === 'settled' ? 'btn-success' : 'btn-outline-success'}`} onClick={() => { setTab('settled'); setSettle(null); }}>
                         {tr('Settled', 'පියවූ')} ({loans.length - openCount})
                     </button>
-                    <input className="form-control ms-md-auto" style={{ maxWidth: 320 }} value={search} onChange={(e) => setSearch(e.target.value)}
+                    <input type="search" name="loan-search" autoComplete="off" className="form-control ms-md-auto" style={{ maxWidth: 320 }} value={search} onChange={(e) => setSearch(e.target.value)}
                         aria-label={tr('Search', 'සොයන්න')} placeholder={tr('Search code, name or bill no...', 'කේතය, නම හෝ බිල් අංකය සොයන්න...')} />
                 </div>
 
