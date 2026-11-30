@@ -6,6 +6,7 @@ import { STORAGE_URL } from '../../config/paths';
 import { tr } from '../../i18n/language';
 import { billDate, totalKuliya, showBagCostLine } from '../../utils/billDate';
 import { supplierChargesBoxRow } from '../../utils/supplierBillPrint';
+import SupplierReportDialog from './SupplierReportDialog';
 
 const SupplierReport = () => {
     const navigate = useNavigate();
@@ -23,9 +24,6 @@ const SupplierReport = () => {
 
     // 🚀 NEW STATES: For Farmer Full Report Feature
     const [isFarmerModalOpen, setIsFarmerModalOpen] = useState(false);
-    const [allSuppliers, setAllSuppliers] = useState([]); 
-    const [selectedFarmerForReport, setSelectedFarmerForReport] = useState('');
-    const [fullReportData, setFullReportData] = useState(null); 
 
     // 🚀 NEW STATE: Bill size selector (3mm or 4mm)
     const [billSize, setBillSize] = useState('3mm');
@@ -122,21 +120,10 @@ const SupplierReport = () => {
         }
     }, []);
 
-    // Fetch all suppliers for the report modal
-    const fetchAllSuppliersList = async () => {
-        try {
-            const res = await api.get('/suppliers/all-codes');
-            setAllSuppliers(res.data);
-        } catch (e) {
-            console.error("Error fetching codes:", e);
-        }
-    };
-
     // Call this inside your existing useEffect or fetchSummary
     useEffect(() => {
         fetchSummary();
         fetchLoanSummary(); // 🚀 Fetch the separate loan list
-        fetchAllSuppliersList(); // 🚀 Fetch for the Farmer Report Modal
     }, [fetchSummary, fetchLoanSummary]);
 
     // 🚀 NEW: Context Menu Handlers
@@ -179,23 +166,6 @@ const SupplierReport = () => {
                 setIsDetailsLoading(false);
                 closeContextMenu();
             }
-        }
-    };
-
-    // 🚀 NEW: Farmer Report Logic
-    const handleOpenFarmerReport = async () => {
-        if (!selectedFarmerForReport) {
-            alert(tr('Please select a supplier.', 'කරුණාකර සැපයුම්කරුවෙකු තෝරන්න.'));
-            return;
-        }
-        try {
-            const res = await api.get(`/suppliers/full-report?code=${selectedFarmerForReport}`);
-            if (res.data.success) {
-                setFullReportData(res.data);
-                setIsFarmerModalOpen(false);
-            }
-        } catch (e) {
-            alert(tr('Failed to fetch the report.', 'වාර්තාව ලබාගැනීම අසාර්ථක විය.'));
         }
     };
 
@@ -1001,109 +971,6 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
         );
     };
 
-    // 🚀 NEW: Selection Modal
-    const renderFarmerSelectorModal = () => {
-        if (!isFarmerModalOpen) return null;
-        return (
-            <div style={modalOverlayStyle}>
-                <div style={selectionModalContainer}>
-                    <h3 style={{ margin: '0 0 15px 0', color: '#1a2a6c' }}>{tr('Supplier Report', 'සැපයුම්කරු වාර්තාව')}</h3>
-                    <p style={{ color: '#666', fontSize: '0.9rem', marginBottom: '15px' }}>{tr('Select a supplier to view the report', 'වාර්තාව බැලීම සඳහා සැපයුම්කරු තෝරන්න')}</p>
-                    <select 
-                        style={modernSelect} 
-                        value={selectedFarmerForReport} 
-                        onChange={(e) => setSelectedFarmerForReport(e.target.value)}
-                    >
-                        <option value="">{tr('Select farmer code...', 'ගොවි කේතය තෝරන්න...')}</option>
-                        {allSuppliers.map(s => (
-                            <option key={s.id} value={s.code}>{s.code} - {s.name}</option>
-                        ))}
-                    </select>
-                    <div style={{ display: 'flex', gap: '10px', marginTop: '25px' }}>
-                        <button onClick={handleOpenFarmerReport} style={reportSubmitBtn}>{tr('View Report', 'වාර්තාව බලන්න')}</button>
-                        <button onClick={() => setIsFarmerModalOpen(false)} style={reportCancelBtn}>{tr('Close', 'වසන්න')}</button>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
-    // 🚀 NEW: Interactive Full Report View
-    const renderFullReportView = () => {
-        if (!fullReportData) return null;
-        const { profile, loans, sales } = fullReportData;
-        const storageUrl = `${STORAGE_URL}/`;
-
-        return (
-            <div style={fullScreenReportOverlay}>
-                <div style={reportContainerPaper}>
-                    <button onClick={() => setFullReportData(null)} style={closeReportFloatingBtn}>{tr('✕ Close', '✕ වසන්න')}</button>
-                    
-                    <div style={reportProfileHeader}>
-                        <img 
-                            src={profile.profile_pic ? `${storageUrl}${profile.profile_pic}` : 'https://via.placeholder.com/150'} 
-                            style={reportHeaderPic} 
-                            alt="Farmer" 
-                        />
-                        <div style={{ flex: 1 }}>
-                            <h1 style={{ margin: 0, color: '#1a2a6c' }}>{profile.name}</h1>
-                            <p style={{ margin: '5px 0', fontSize: '1.2rem', color: '#555' }}>{tr('Farmer Code:', 'ගොවි කේතය:')} <strong>{profile.code}</strong></p>
-                            <p style={{ margin: 0 }}>📍 {profile.address} | 📞 {profile.telephone_no}</p>
-                        </div>
-                        <div style={advanceReportBadge}>
-                            <small>{tr('Current Advance', 'පවතින අත්තිකාරම්')}</small>
-                            <h3>{tr('Rs.', 'රු.')} {formatDecimal(profile.advance_amount)}</h3>
-                        </div>
-                    </div>
-
-                    <div style={reportContentGrid}>
-                        <div style={reportCard}>
-                            <h4 style={reportCardTitle}>{tr('Sales History', 'විකුණුම් ඉතිහාසය (Sales)')}</h4>
-                            <div style={reportTableWrapper}>
-                                <table style={reportInteractiveTable}>
-                                    <thead>
-                                        <tr><th>{tr('Date', 'දිනය')}</th><th>{tr('Item', 'අයිතමය')}</th><th>{tr('Weight (Kg)', 'බර (Kg)')}</th><th>{tr('Total Value', 'මුළු අගය')}</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        {sales.map(s => (
-                                            <tr key={s.id}>
-                                                <td>{s.Date}</td>
-                                                <td style={{ fontWeight: 'bold' }}>{s.item_name}</td>
-                                                <td>{s.weight}</td>
-                                                <td>{formatDecimal(s.SupplierTotal)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div style={reportCard}>
-                            <h4 style={reportCardTitle}>{tr('Loans / Payments', 'ණය සහ ගෙවීම් වාර්තා (Loans/Payments)')}</h4>
-                            <div style={reportTableWrapper}>
-                                <table style={reportInteractiveTable}>
-                                    <thead>
-                                        <tr><th>{tr('Bill No', 'බිල් අං')}</th><th>{tr('Paid Amount', 'ගෙවූ මුදල')}</th><th>{tr('Remaining', 'ඉතිරි මුදල')}</th><th>{tr('Method', 'ක්‍රමය')}</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        {loans.map(l => (
-                                            <tr key={l.id}>
-                                                <td>{l.bill_no || 'N/A'}</td>
-                                                <td style={{ color: '#27ae60', fontWeight: 'bold' }}>{formatDecimal(l.loan_amount)}</td>
-                                                <td style={{ color: '#e74c3c' }}>{formatDecimal(l.total_amount)}</td>
-                                                <td>{l.type}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
     // Helper component for rendering supplier codes
     const SupplierCodeList = ({ items, type, searchTerm }) => {
         const groupedItems = useMemo(() => {
@@ -1420,8 +1287,7 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
                     </div>
                 </div>
             </div>
-            {renderFarmerSelectorModal()}
-            {renderFullReportView()}
+            <SupplierReportDialog isOpen={isFarmerModalOpen} onClose={() => setIsFarmerModalOpen(false)} />
             {renderImageModal()}
             {renderEditModal()}
             {renderPaymentModal()}
@@ -1430,24 +1296,6 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
 };
 
 // --- STYLES ---
-const modalOverlayStyle = { position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 12000 };
-const selectionModalContainer = { backgroundColor: 'white', padding: '40px', borderRadius: '16px', width: '450px', textAlign: 'center' };
-const modernSelect = { width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #ccc', fontSize: '1rem', marginTop: '10px' };
-const reportSubmitBtn = { flex: 1, padding: '12px', backgroundColor: '#1a2a6c', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' };
-const reportCancelBtn = { flex: 1, padding: '12px', backgroundColor: '#f1f2f6', color: '#333', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' };
-
-const fullScreenReportOverlay = { position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: '#f0f2f5', zIndex: 13000, overflowY: 'auto', padding: '30px' };
-const reportContainerPaper = { maxWidth: '1300px', margin: '0 auto', backgroundColor: 'white', padding: '50px', borderRadius: '24px', position: 'relative', boxShadow: '0 10px 50px rgba(0,0,0,0.1)' };
-const closeReportFloatingBtn = { position: 'absolute', top: '25px', right: '25px', padding: '10px 20px', backgroundColor: '#ff4757', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold' };
-const reportProfileHeader = { display: 'flex', alignItems: 'center', gap: '40px', borderBottom: '2px solid #f1f2f6', paddingBottom: '40px' };
-const reportHeaderPic = { width: '140px', height: '140px', borderRadius: '20px', objectFit: 'cover', border: '5px solid #1a2a6c' };
-const advanceReportBadge = { backgroundColor: '#1a2a6c', color: 'white', padding: '20px 35px', borderRadius: '15px', textAlign: 'center' };
-const reportContentGrid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginTop: '40px' };
-const reportCard = { backgroundColor: '#fff', border: '1px solid #e1e1e1', borderRadius: '16px', overflow: 'hidden' };
-const reportCardTitle = { backgroundColor: '#f8f9fa', margin: 0, padding: '20px', color: '#1a2a6c', borderBottom: '1px solid #eee' };
-const reportTableWrapper = { maxHeight: '600px', overflowY: 'auto' };
-const reportInteractiveTable = { width: '100%', borderCollapse: 'collapse', textAlign: 'left' };
-
 const headerContainerStyle = { padding: '40px 0 30px 0', borderBottom: '1px solid #E0E0E0', marginBottom: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', backgroundColor: '#1ec139ff' };
 const searchBarStyle = { width: '100%', fontSize: '1rem', borderRadius: '6px', border: '1px solid #E0E0E0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', boxSizing: 'border-box', backgroundColor: 'white' };
 const sectionsContainerStyle = { display: 'flex', justifyContent: 'space-between', gap: '20px' };

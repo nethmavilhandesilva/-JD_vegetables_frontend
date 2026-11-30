@@ -3,6 +3,7 @@ import api from "../../api";
 import { useNavigate } from 'react-router-dom';
 import { STORAGE_URL } from '../../config/paths';
 import { tr } from '../../i18n/language';
+import SupplierReportDialog from '../Suppliers/SupplierReportDialog';
 
 const SupplierReport = () => {
     const navigate = useNavigate();
@@ -32,9 +33,6 @@ const SupplierReport = () => {
 
     // 🚀 FARMER REPORT STATES
     const [isFarmerModalOpen, setIsFarmerModalOpen] = useState(false);
-    const [allSuppliers, setAllSuppliers] = useState([]); 
-    const [selectedFarmerForReport, setSelectedFarmerForReport] = useState('');
-    const [fullReportData, setFullReportData] = useState(null); 
 
     // --- Data Fetching ---
     const fetchSummary = useCallback(async () => {
@@ -52,33 +50,10 @@ const SupplierReport = () => {
         } catch (error) { console.error(error); }
     }, []);
 
-    const fetchAllSuppliersList = async () => {
-        try {
-            const res = await api.get('/suppliers/all-codes');
-            setAllSuppliers(Array.isArray(res.data) ? res.data : []);
-        } catch (e) { console.error("Error fetching codes:", e); }
-    };
-
     useEffect(() => {
         fetchSummary();
         fetchLoanSummary();
-        fetchAllSuppliersList();
     }, [fetchSummary, fetchLoanSummary]);
-
-    // --- Report Action ---
-    const handleOpenFarmerReport = async () => {
-        if (!selectedFarmerForReport) {
-            alert(tr('Please select a code', 'කරුණාකර කේතයක් තෝරන්න'));
-            return;
-        }
-        try {
-            const res = await api.get(`/suppliers/full-report?code=${selectedFarmerForReport}`);
-            if (res.data.success) {
-                setFullReportData(res.data);
-                setIsFarmerModalOpen(false);
-            }
-        } catch (e) { alert(tr('Failed to fetch data.', 'දත්ත ලබාගැනීම අසාර්ථක විය.')); }
-    };
 
     // --- Right Click/Delete ---
     const handleContextMenu = (e, loan) => {
@@ -126,124 +101,6 @@ const SupplierReport = () => {
     const formatDecimal = (val) => (parseFloat(val) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const getRowStyle = (i) => ({ backgroundColor: i % 2 === 0 ? '#f8f9fa' : '#ffffff' });
     const goToSalesEntry = () => navigate('/sales');
-
-    // 🚀 UI: MODERN SELECTION MODAL
-    const renderFarmerSelectorModal = () => {
-        if (!isFarmerModalOpen) return null;
-        return (
-            <div style={modernModalOverlay}>
-                <div style={modernSelectionCard}>
-                    <div style={modalHeaderDecoration}></div>
-                    <h2 style={{ color: '#1a2a6c', margin: '20px 0 10px 0' }}>{tr('Supplier Report', 'සැපයුම්කරු වාර්තාව')}</h2>
-                    <p style={{ color: '#777', fontSize: '0.9rem', marginBottom: '25px' }}>{tr('Select a farmer code to view the detailed report', 'විස්තරාත්මක වාර්තාව බැලීම සඳහා ගොවි කේතය තෝරන්න')}</p>
-                    
-                    <select 
-                        style={modernSelectInput} 
-                        value={selectedFarmerForReport} 
-                        onChange={(e) => setSelectedFarmerForReport(e.target.value)}
-                    >
-                        <option value="">{tr('Select supplier code...', 'සැපයුම්කරු කේතය තෝරන්න...')}</option>
-                        {allSuppliers.map(s => <option key={s.id} value={s.code}>{s.code} - {s.name}</option>)}
-                    </select>
-
-                    <div style={{ display: 'flex', gap: '15px', marginTop: '30px' }}>
-                        <button onClick={handleOpenFarmerReport} style={modernSubmitBtn}>{tr('View Report', 'වාර්තාව බලන්න')}</button>
-                        <button onClick={() => setIsFarmerModalOpen(false)} style={modernCancelBtn}>{tr('Cancel', 'අවලංගු කරන්න')}</button>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
-    // 🚀 UI: FULL DASHBOARD REPORT
-    const renderFullReportView = () => {
-        if (!fullReportData) return null;
-        const { profile, loans, sales } = fullReportData;
-        const storageUrl = `${STORAGE_URL}/`;
-
-        return (
-            <div style={dashboardOverlay}>
-                <div style={dashboardContainer}>
-                    {/* Header Strip */}
-                    <div style={dashboardHeaderStrip}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                            <img src={profile.profile_pic ? `${storageUrl}${profile.profile_pic}` : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'} style={dashboardProfileImg} alt="Farmer" />
-                            <div>
-                                <h1 style={{ margin: 0, color: '#fff', fontSize: '1.8rem' }}>{profile.name}</h1>
-                                <span style={dashboardBadge}>{profile.code}</span>
-                            </div>
-                        </div>
-                        <div style={{ textAlign: 'right' }}>
-                            <button onClick={() => setFullReportData(null)} style={dashboardCloseBtn}>✕ Close Dashboard</button>
-                        </div>
-                    </div>
-
-                    {/* Stats Cards */}
-                    <div style={statsGrid}>
-                        <div style={{ ...statCard, borderLeft: '6px solid #4e73df' }}>
-                            <small>{tr('Address', 'ලිපිනය')}</small>
-                            <p>{profile.address}</p>
-                        </div>
-                        <div style={{ ...statCard, borderLeft: '6px solid #1cc88a' }}>
-                            <small>{tr('Phone Number', 'දුරකථන අංකය')}</small>
-                            <p>{profile.telephone_no}</p>
-                        </div>
-                        <div style={{ ...statCard, borderLeft: '6px solid #f6c23e' }}>
-                            <small>{tr('Current Advance', 'පවතින අත්තිකාරම්')}</small>
-                            <h2 style={{ margin: 0, color: '#f6c23e' }}>{tr('Rs.', 'රු.')} {formatDecimal(profile.advance_amount)}</h2>
-                        </div>
-                    </div>
-
-                    {/* Main Content Sections */}
-                    <div style={dashboardMainGrid}>
-                        {/* Sales Section */}
-                        <div style={dashboardCard}>
-                            <div style={cardHeader}>{tr('📦 Sales History', '📦 විකුණුම් ඉතිහාසය (Sales)')}</div>
-                            <div style={cardBody}>
-                                <table style={modernTable}>
-                                    <thead>
-                                        <tr><th>{tr('Date', 'දිනය')}</th><th>{tr('Item', 'අයිතමය')}</th><th>{tr('Weight (kg)', 'බර (kg)')}</th><th>{tr('Value (Rs.)', 'අගය (රු.)')}</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        {sales.map(s => (
-                                            <tr key={s.id}>
-                                                <td>{s.Date}</td>
-                                                <td style={{ fontWeight: '600' }}>{s.item_name}</td>
-                                                <td>{s.weight}</td>
-                                                <td style={{ textAlign: 'right' }}>{formatDecimal(s.SupplierTotal)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        {/* Payments Section */}
-                        <div style={dashboardCard}>
-                            <div style={cardHeader}>{tr('💳 Payments & Loans', '💳 ගෙවීම් සහ ණය (Payments)')}</div>
-                            <div style={cardBody}>
-                                <table style={modernTable}>
-                                    <thead>
-                                        <tr><th>{tr('Bill No', 'බිල් අං')}</th><th>{tr('Paid (Rs.)', 'ගෙවූ (රු.)')}</th><th>{tr('Remaining (Rs.)', 'ඉතිරි (රු.)')}</th><th>{tr('Type', 'වර්ගය')}</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        {loans.map(l => (
-                                            <tr key={l.id}>
-                                                <td><span style={billBadge}>{l.bill_no || 'N/A'}</span></td>
-                                                <td style={{ color: '#1cc88a', fontWeight: 'bold' }}>{formatDecimal(l.loan_amount)}</td>
-                                                <td style={{ color: '#e74a3b', fontWeight: 'bold' }}>{formatDecimal(l.total_amount)}</td>
-                                                <td>{l.type === 'Cash' ? '💵 Cash' : '📝 Cheque'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    };
 
     const filteredPrintedItems = summary.printed.filter(item => item.supplier_code.toLowerCase().includes(printedSearchTerm.toLowerCase()));
 
@@ -320,38 +177,10 @@ const SupplierReport = () => {
                 </div>
             </div>
 
-            {renderFarmerSelectorModal()}
-            {renderFullReportView()}
+            <SupplierReportDialog isOpen={isFarmerModalOpen} onClose={() => setIsFarmerModalOpen(false)} />
         </>
     );
 };
-
-// --- MODERN STYLES ---
-const modernModalOverlay = { position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(10, 20, 50, 0.85)', backdropFilter: 'blur(8px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 12000 };
-const modernSelectionCard = { backgroundColor: 'white', padding: '40px', borderRadius: '24px', width: '450px', textAlign: 'center', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)', position: 'relative', overflow: 'hidden' };
-const modalHeaderDecoration = { position: 'absolute', top: 0, left: 0, width: '100%', height: '10px', background: 'linear-gradient(90deg, #4e73df, #6f42c1)' };
-const modernSelectInput = { width: '100%', padding: '16px', borderRadius: '12px', border: '2px solid #eaecf4', fontSize: '1rem', outline: 'none', backgroundColor: '#f8f9fc', color: '#4e73df', fontWeight: 'bold' };
-const modernSubmitBtn = { flex: 1, padding: '14px', backgroundColor: '#4e73df', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer', transition: '0.3s' };
-const modernCancelBtn = { flex: 1, padding: '14px', backgroundColor: '#f8f9fc', color: '#5a5c69', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer' };
-
-const dashboardOverlay = { position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: '#f8f9fc', zIndex: 13000, overflowY: 'auto' };
-const dashboardContainer = { maxWidth: '1400px', margin: '0 auto', padding: '40px' };
-const dashboardHeaderStrip = { background: 'linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d)', padding: '30px 40px', borderRadius: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 10px 20px rgba(0,0,0,0.1)' };
-const dashboardProfileImg = { width: '80px', height: '80px', borderRadius: '50%', border: '4px solid rgba(255,255,255,0.3)', objectFit: 'cover' };
-const dashboardBadge = { backgroundColor: 'rgba(255,255,255,0.2)', color: 'white', padding: '4px 12px', borderRadius: '20px', fontSize: '0.9rem', marginTop: '5px', display: 'inline-block' };
-const dashboardCloseBtn = { backgroundColor: 'rgba(0,0,0,0.3)', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold' };
-
-const statsGrid = { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '25px', marginTop: '30px' };
-const statCard = { backgroundColor: 'white', padding: '25px', borderRadius: '15px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' };
-
-const dashboardMainGrid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginTop: '30px' };
-const dashboardCard = { backgroundColor: 'white', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid #eaecf4' };
-const cardHeader = { padding: '20px 25px', backgroundColor: '#f8f9fc', borderBottom: '1px solid #eaecf4', fontWeight: 'bold', color: '#4e73df', fontSize: '1.1rem' };
-const cardBody = { padding: '20px', maxHeight: '500px', overflowY: 'auto' };
-
-const modernTable = { width: '100%', borderCollapse: 'collapse' };
-// td/th inside modernTable should have padding 15px and border-bottom 1px solid #f1f1f1
-const billBadge = { padding: '4px 8px', backgroundColor: '#eaecf4', borderRadius: '6px', fontSize: '0.8rem', color: '#4e73df', fontWeight: 'bold' };
 
 // --- STANDARD STYLES ---
 const navBarStyle = { backgroundColor: '#343a40', padding: '15px 50px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 };
