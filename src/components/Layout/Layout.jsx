@@ -207,6 +207,11 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                                                 <i className="material-icons align-middle me-1 text-warning">account_balance</i> {tr('Loan Report', 'ණය වාර්තාව')}
                                             </button>
                                         </li>
+                                        <li>
+                                            <Link to="/old-customer-loans" className="dropdown-item text-warning">
+                                                <i className="material-icons align-middle me-1 text-warning">history</i> {tr('Old Customer Loans', 'පැරණි පාරිභෝගික ණය')}
+                                            </Link>
+                                        </li>
                                         <li><hr className="dropdown-divider" /></li>
                                         <li>
                                             <button type="button" className="dropdown-item text-success" onClick={openTodaysKuliyaModal}>

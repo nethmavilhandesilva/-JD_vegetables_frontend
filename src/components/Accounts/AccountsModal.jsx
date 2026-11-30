@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 import SupplierLineEditModal from '../Suppliers/SupplierLineEditModal';
@@ -42,6 +43,7 @@ const styles = `
 `;
 
 export default function AccountsModal({ isOpen, onClose }) {
+    const navigate = useNavigate();
     // view: home | customers | customer | suppliers | supplier | workers
     const [view, setView] = useState('home');
     const [selectedCode, setSelectedCode] = useState(null);
@@ -751,6 +753,11 @@ export default function AccountsModal({ isOpen, onClose }) {
                         {/* ---------- SUPPLIERS list ---------- */}
                         {view === 'suppliers' && !loading && (
                             <>
+                                <div className="d-flex justify-content-end mb-2">
+                                    <button type="button" className="btn btn-success fw-bold" onClick={() => { onClose(); navigate('/supplier-manual-loans'); }}>
+                                        + {tr('Supplier Loans', 'සැපයුම්කරු ණය')}
+                                    </button>
+                                </div>
                                 {searchBox(tr('Search supplier code or name...', 'සැපයුම්කරු කේතය හෝ නම සොයන්න...'))}
                                 <div className="table-responsive">
                                     <table className="table table-sm table-bordered table-hover align-middle bg-white mb-0">

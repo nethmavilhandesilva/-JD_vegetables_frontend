@@ -25,10 +25,14 @@ const expenseOptions = [
     { value: 'other', label: tr('Other expenses', 'වෙනත් වියදම්') }
 ];
 
+// Types that can be chosen. Customer loans (old / today) are no longer entered here (see Old
+// Customer Loans); records already saved with those types can still be edited.
+const LOAN_TYPES = ['farmer_old', 'farmer_today', 'ingoing', 'outgoing', 'returns'];
+
 const getInitialFormState = () => ({
     loan_id: '',
     _method: 'POST',
-    loan_type: 'old',
+    loan_type: LOAN_TYPES[0],
     settling_way: 'cash',
     customer_id: null,
     customer_short_name: '', // typed-in customer name when not picked from the list
@@ -249,7 +253,8 @@ const LoanManager = () => {
         setForm({
             ...getInitialFormState(),
             description: preservedDescription || form.description,
-            loan_type: form.loan_type, // Also keeping loan type for convenience
+            // Also keeping loan type for convenience (not a customer type left from editing an old record)
+            loan_type: LOAN_TYPES.includes(form.loan_type) ? form.loan_type : LOAN_TYPES[0],
             settling_way: form.settling_way
         });
     };
@@ -393,7 +398,7 @@ const LoanManager = () => {
                     <form ref={formRef} onSubmit={e => handleSubmit(e, isReturns)} onKeyDown={handleFormKeyDown} className="p-3 border border-2 border-dark rounded bg-custom-dark">
                         <div className="row gy-2">
                             <div className="col-md-8">
-                                {['old', 'today', 'farmer_old', 'farmer_today', 'ingoing', 'outgoing', 'returns'].map(type => (
+                                {(LOAN_TYPES.includes(form.loan_type) ? LOAN_TYPES : [form.loan_type, ...LOAN_TYPES]).map(type => (
                                     <label key={type} className="me-3">
                                         <input type="radio" name="loan_type" value={type} checked={form.loan_type === type} onChange={handleLoanTypeChange} />
                                         {' '}

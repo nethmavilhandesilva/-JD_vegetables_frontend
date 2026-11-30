@@ -38,6 +38,7 @@ import SupplierReportPrinted from './components/Suppliers/SupplierReportPrinted'
 import SupplierLoanReport from './components/Reports/SupplierLoanReport'; 
 import SupplierFinalReport from './components/Reports/SupplierFullReport';
 import NewSupplierBillDashboard from './components/NewSupplierBills/NewSupplierBillDashboard';
+import ManualLoansPage from './components/Accounts/ManualLoansPage';
 import { APP_BASE } from './config/paths';
 
 // Import Layout
@@ -294,6 +295,38 @@ export default function App() {
                                 setPrintMode={setPrintMode}
                             >
                                 <GrnEntryForm />
+                            </Layout>
+                        </ProtectedRoute>
+                    }
+                />
+
+                {/* LOANS TYPED IN BY HAND (add + settle) */}
+                <Route
+                    path="/old-customer-loans"
+                    element={
+                        <ProtectedRoute>
+                            <Layout 
+                                billSize={billSize} 
+                                handleBillSizeChange={handleBillSizeChange}
+                                printMode={printMode}
+                                setPrintMode={setPrintMode}
+                            >
+                                <ManualLoansPage key="customer" type="customer" />
+                            </Layout>
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/supplier-manual-loans"
+                    element={
+                        <ProtectedRoute>
+                            <Layout 
+                                billSize={billSize} 
+                                handleBillSizeChange={handleBillSizeChange}
+                                printMode={printMode}
+                                setPrintMode={setPrintMode}
+                            >
+                                <ManualLoansPage key="supplier" type="supplier" />
                             </Layout>
                         </ProtectedRoute>
                     }
