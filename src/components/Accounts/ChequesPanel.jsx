@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 
-// Accounts > Cheques: enter customer cheques; the table below is in cheque date order (from the
-// server). The customer code in the table opens that cheque in the form to change or delete it.
+// Accounts > Cheques: enter customer cheques (customer, dates, amount); the table below is in cheque
+// date order (from the server). "Cash or Bank" and "Given To" are filled in later, in the table.
+// The customer code in the table opens that cheque in the form to change or delete it.
 
 const money = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Local calendar day (toISOString would give yesterday before 5:30 am in Sri Lanka)
@@ -11,12 +12,65 @@ const today = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const emptyCheque = () => ({ customer_code: '', received_date: today(), cheque_date: '', amount: '', payment_option: '', given_to: '' });
+const emptyCheque = () => ({ customer_code: '', received_date: today(), cheque_date: '', amount: '' });
 const apiError = (err) => {
     const errors = err?.response?.data?.errors;
     if (errors) return Object.values(errors).flat().join(' ');
     return err?.response?.data?.message || tr('Something went wrong. Please try again.', 'දෝෂයක් සිදු විය. නැවත උත්සාහ කරන්න.');
 };
+
+/** "Cash or Bank" and "Given To" of one cheque, changed in the table and saved straight away. */
+function StatusCells({ cheque, optionLabels, onSaved, onError }) {
+    const [name, setName] = useState(cheque.given_to || '');
+    const [saving, setSaving] = useState(false);
+    const [saved, setSaved] = useState(false);
+    useEffect(() => { setName(cheque.given_to || ''); }, [cheque.given_to]);
+
+    const save = async (changes) => {
+        setSaving(true);
+        setSaved(false);
+        try {
+            const { data } = await api.patch(`/accounts/cheques/${cheque.id}/status`, changes);
+            onSaved(data);
+            setSaved(true);
+        } catch (err) {
+            setName(cheque.given_to || '');
+            onError(err);
+        } finally {
+            setSaving(false);
+        }
+    };
+    const saveName = () => {
+        if (name.trim() !== (cheque.given_to || '')) save({ given_to: name.trim() });
+    };
+    const label = tr(`for the cheque of ${cheque.customer_code}, ${cheque.cheque_date}`, `${cheque.customer_code}, ${cheque.cheque_date} චෙක්පත සඳහා`);
+
+    return (
+        <>
+            <td>
+                <select className={`form-select form-select-sm fw-semibold ${cheque.payment_option === 'cash' ? 'text-success' : cheque.payment_option === 'bank' ? 'text-primary' : 'text-muted'}`}
+                    value={cheque.payment_option || ''} disabled={saving} aria-label={`${tr('Cash or Bank', 'මුදල් හෝ බැංකුව')} ${label}`}
+                    onChange={(e) => save({ payment_option: e.target.value || null })}>
+                    <option value="">{tr('Not chosen', 'තෝරා නැත')}</option>
+                    {Object.entries(optionLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                </select>
+            </td>
+            <td>
+                <div className="d-flex align-items-center gap-1">
+                    <input className="form-control form-control-sm" maxLength={255} autoComplete="off" value={name} disabled={saving}
+                        aria-label={`${tr('Given To', 'ලබා දුන් අය')} ${label}`} placeholder={tr('Name', 'නම')}
+                        onChange={(e) => { setName(e.target.value); setSaved(false); }}
+                        onBlur={saveName}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); }
+                            if (e.key === 'Escape') { e.stopPropagation(); setName(cheque.given_to || ''); }
+                        }} />
+                    <span className="text-success fw-bold" style={{ width: 16 }} aria-live="polite">{saving ? '…' : saved ? '✓' : ''}</span>
+                </div>
+            </td>
+        </>
+    );
+}
 
 export default function ChequesPanel() {
     const [cheques, setCheques] = useState([]);
@@ -72,7 +126,7 @@ export default function ChequesPanel() {
 
     const save = (e) => {
         e.preventDefault();
-        const payload = { ...form, customer_code: form.customer_code.trim().toUpperCase(), given_to: form.given_to.trim(), amount: Number(form.amount) };
+        const payload = { ...form, customer_code: form.customer_code.trim().toUpperCase(), amount: Number(form.amount) };
         if (editingId) run(() => api.put(`/accounts/cheques/${editingId}`, payload), tr('Cheque updated.', 'චෙක්පත යාවත්කාලීන කරන ලදී.'));
         else run(() => api.post('/accounts/cheques', payload), tr('Cheque added.', 'චෙක්පත එක් කරන ලදී.'));
     };
@@ -82,7 +136,7 @@ export default function ChequesPanel() {
         setEditingId(c.id);
         setForm({
             customer_code: c.customer_code, received_date: c.received_date, cheque_date: c.cheque_date,
-            amount: String(c.amount), payment_option: c.payment_option, given_to: c.given_to,
+            amount: String(c.amount),
         });
         codeRef.current?.focus(); // also scrolls up to the form
     };
@@ -120,22 +174,6 @@ export default function ChequesPanel() {
                     <div className="col-12 col-sm-6 col-lg-3">
                         <label className="form-label fw-semibold mb-1" htmlFor="chq-amount">{tr('Amount (Rs.)', 'මුදල (රු.)')}</label>
                         <input id="chq-amount" type="number" min="0.01" step="0.01" className="form-control text-end" {...field('amount')} />
-                    </div>
-                    <fieldset className="col-12 col-lg-6">
-                        <legend className="form-label fw-semibold mb-1 fs-6">{tr('Cash or Bank', 'මුදල් හෝ බැංකුව')}</legend>
-                        <div className="d-flex flex-wrap gap-4 pt-1">
-                            {Object.entries(optionLabels).map(([value, label]) => (
-                                <div className="form-check" key={value}>
-                                    <input id={`chq-${value}`} type="radio" name="chq-option" required className="form-check-input" value={value}
-                                        checked={form.payment_option === value} onChange={() => setForm((f) => ({ ...f, payment_option: value }))} />
-                                    <label className="form-check-label" htmlFor={`chq-${value}`}>{label}</label>
-                                </div>
-                            ))}
-                        </div>
-                    </fieldset>
-                    <div className="col-12 col-lg-6">
-                        <label className="form-label fw-semibold mb-1" htmlFor="chq-given">{tr('Given To (name)', 'ලබා දුන් අයගේ නම')}</label>
-                        <input id="chq-given" autoComplete="off" maxLength={255} className="form-control" {...field('given_to')} />
                     </div>
                 </div>
                 {msg && <div role="alert" className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
@@ -177,15 +215,16 @@ export default function ChequesPanel() {
                                 <td className="text-nowrap">{c.received_date}</td>
                                 <td className="text-nowrap fw-semibold">{c.cheque_date}</td>
                                 <td className="text-end">{money(c.amount)}</td>
-                                <td><span className={`badge ${c.payment_option === 'cash' ? 'bg-success' : 'bg-primary'}`}>{optionLabels[c.payment_option]}</span></td>
-                                <td className="text-break">{c.given_to}</td>
+                                <StatusCells cheque={c} optionLabels={optionLabels}
+                                    onSaved={(updated) => setCheques((list) => list.map((x) => (x.id === updated.id ? updated : x)))}
+                                    onError={(err) => setMsg({ ok: false, text: apiError(err) })} />
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
             {cheques.length > 0 && (
-                <div className="small text-muted mt-2">{tr('Click a customer code to edit or delete that cheque.', 'චෙක්පතක් සංස්කරණය කිරීමට හෝ මැකීමට පාරිභෝගික කේතය ක්ලික් කරන්න.')}</div>
+                <div className="small text-muted mt-2">{tr('Choose Cash or Bank and type the name in the table; they are saved straight away. Click a customer code to change or delete the cheque.', 'මුදල් හෝ බැංකුව තෝරා නම වගුවේ ටයිප් කරන්න; ඒවා වහාම සුරැකේ. චෙක්පත වෙනස් කිරීමට හෝ මැකීමට පාරිභෝගික කේතය ක්ලික් කරන්න.')}</div>
             )}
         </>
     );
