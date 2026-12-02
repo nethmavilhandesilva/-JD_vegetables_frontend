@@ -629,6 +629,7 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
         const args = {
             salesData, billNo: bill.bill_no || '', customerName: bill.supplier_code || '', mobile: '',
             globalLoanAmount: 0, paymentType: bill.payment_type === 'cash' ? 'N' : 'Y',
+            printDate: bill.bill_date || null, // the bill date entered on this page
         };
         return printMode === 'a4' ? A4BillHTML(args) : ThermalBillHTML(args);
     }

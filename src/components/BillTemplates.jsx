@@ -1,6 +1,6 @@
 import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n/language';
-import { billKuliya, showBagCostLine } from '../utils/billDate';
+import { billDate, billKuliya, showBagCostLine } from '../utils/billDate';
 // src/components/BillTemplates.jsx
 
 // Small "Credit" / "Cash" note at the bottom of the bill. paymentType 'Y' = credit,
@@ -69,7 +69,8 @@ const packDetailsPage = (salesData, billNo, customerName, width) => {
     </div>`;
 };
 
-export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch', paymentType }) => {
+// printDate: date printed on the bill ('YYYY-MM-DD', e.g. the bill date on New Bills); default today
+export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch', paymentType, printDate = null }) => {
     const payment = paymentLabel(paymentType, salesData);
     const formatNumber = (num) => {
         if (typeof num !== 'number' && typeof num !== 'string') return '0';
@@ -85,7 +86,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globa
         }
     };
 
-    const date = new Date().toLocaleDateString();
+    const date = printDate ? billDate(printDate) : new Date().toLocaleDateString();
     const time = new Date().toLocaleTimeString();
 
     console.log('[ThermalBillHTML] incoming salesData Kuliya check:', salesData.map(s => ({
@@ -301,7 +302,7 @@ ${showBagCostLine(salesData) ? `<tr>
 
 // src/components/BillTemplates.jsx
 
-export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billWidth = '98mm', topMargin = '10mm', paymentType }) => {
+export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billWidth = '98mm', topMargin = '10mm', paymentType, printDate = null }) => {
     const payment = paymentLabel(paymentType, salesData);
     const formatNumber = (num) => {
         if (typeof num !== 'number' && typeof num !== 'string') return '0.00';
@@ -310,7 +311,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
         return number.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
 
-    const date = new Date().toLocaleDateString('si-LK');
+    const date = printDate ? billDate(printDate) : new Date().toLocaleDateString('si-LK');
     const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const groupedById = new Map();
