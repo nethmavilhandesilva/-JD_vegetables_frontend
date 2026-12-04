@@ -46,6 +46,17 @@ const emptyForm = () => ({
     payment_type: 'credit', // Credit / Cash buttons: every new bill starts as Credit
 });
 
+// The bill being typed is kept in this browser tab (sessionStorage) on every change, so it is
+// still there after going to another screen and back (or a reload). Saving or Clear removes it;
+// closing the tab forgets it.
+const DRAFT_KEY = 'newBillsDraft';
+const readDraft = (mode) => {
+    try {
+        const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+        return d && d.mode === mode ? d : null;
+    } catch { return null; }
+};
+
 const paymentLabel = (t) => (t === 'cash' ? tr('Cash', 'මුදල්') : tr('Credit', 'ණය'));
 const PAYMENT_BADGE = { credit: 'bg-info text-dark', cash: 'bg-success' };
 
@@ -75,16 +86,29 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
     const isCustomerMode = billMode === 'customer';
 
     // ---------- entry form ----------
-    const [form, setForm] = useState(emptyForm);
-    const [lines, setLines] = useState([]);
-    const [line, setLine] = useState(emptyLine);
+    const [draft] = useState(() => readDraft(billMode)); // what was typed before leaving the page
+    const [form, setForm] = useState(() => (draft?.form ? { ...emptyForm(), ...draft.form } : emptyForm()));
+    const [lines, setLines] = useState(() => draft?.lines || []);
+    const [line, setLine] = useState(() => draft?.line || emptyLine);
     // Pack by pack: type weight (+ price) and press Enter = one pack added to that item's line
     const [packMode, setPackMode] = useState(() => {
         try { return localStorage.getItem('nsbPackMode') === '1'; } catch { return false; }
     });
     const [previewHtml, setPreviewHtml] = useState(null);
-    const [editIndex, setEditIndex] = useState(null); // index of the line being edited
-    const [editingBill, setEditingBill] = useState(null); // { id, bill_no } when editing a saved bill
+    const [editIndex, setEditIndex] = useState(() => draft?.editIndex ?? null); // index of the line being edited
+    const [editingBill, setEditingBill] = useState(() => draft?.editingBill || null); // { id, bill_no } when editing a saved bill
+
+    // Keep the bill on screen in this tab; nothing typed = no draft
+    useEffect(() => {
+        const blank = emptyForm();
+        const typed = lines.length > 0 || editingBill || line.item || line.weight !== '' || line.price_per_kg !== '' || line.packs !== ''
+            || ['supplier', 'reference_no', 'deductions', 'deduction_note', 'paid_amount', 'notes'].some((k) => form[k] && form[k] !== blank[k])
+            || form.bill_date !== blank.bill_date || form.payment_type !== blank.payment_type;
+        try {
+            if (typed) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ mode: billMode, form, lines, line, editIndex, editingBill }));
+            else sessionStorage.removeItem(DRAFT_KEY);
+        } catch { /* storage full or blocked: the bill just is not kept */ }
+    }, [billMode, form, lines, line, editIndex, editingBill]);
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState('');
     const [message, setMessage] = useState('');

@@ -14,6 +14,11 @@ export const SUPPLIER_BILL_INK_CSS = `
     color: #000 !important;
     font-weight: 700 !important;
     -webkit-text-stroke: 0.3px #000;
+}
+/* Advance / Hire lines: bold but a little lighter than before (no extra-heavy weight, thin outline) */
+.sb-ink .sb-charges, .sb-ink .sb-charges *, .bill-border .sb-charges, .bill-border .sb-charges * {
+    font-weight: 700 !important;
+    -webkit-text-stroke: 0.1px #000;
 }`;
 
 // Advance and Hire on every supplier bill: bold black text (no box), so
@@ -22,8 +27,8 @@ export const SUPPLIER_BILL_INK_CSS = `
 export const supplierChargesBoxRow = (lines, { fontSize = '15px' } = {}) => `
         <tr>
           <td colspan="2" style="padding-top:6px;">
-            <div style="color:#000; font-weight:900;">
-              ${lines.map(([label, value]) => `<div style="display:flex; justify-content:space-between; gap:10px; font-size:${fontSize}; font-weight:900; color:#000; padding:2px 0;"><span style="font-weight:900; color:#000;">${label}</span><span style="font-weight:900; color:#000; white-space:nowrap;">${value}</span></div>`).join('')}
+            <div class="sb-charges" style="color:#000;">
+              ${lines.map(([label, value]) => `<div style="display:flex; justify-content:space-between; gap:10px; font-size:${fontSize}; color:#000; padding:2px 0;"><span style="color:#000;">${label}</span><span style="color:#000; white-space:nowrap;">${value}</span></div>`).join('')}
             </div>
           </td>
         </tr>`;
@@ -366,9 +371,9 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
                 <div class="total-row"><span>${tr('Grand Total', 'මුළු එකතුව')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(grandTotalSales)}</span></div>
                 ${grandTotalPackCost > 0 ? `<div class="total-row"><span>${tr('Bags', 'මලු')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(grandTotalPackCost)}</span></div>` : ''}
                 ${showBagCostLine(supplierDetails) ? `<div class="total-row"><span>${tr('Bag Cost', 'මලු වියදම')}:</span><span>${tr('Rs.', 'රු.')} +${formatNumber(grandKuliya)}</span></div>` : ''}
-                <div style="color: #000 !important; font-weight: 900 !important;">
-                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-weight: 900 !important; font-size: 0.9em;"><span style="color: #000 !important; font-weight: 900 !important;">${tr('Advance', 'අත්තිකාරම්')}:</span><span style="color: #000 !important; font-weight: 900 !important;">${tr('Rs.', 'රු.')} -${formatNumber(grandAdvanceAmount)}</span></div>
-                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-weight: 900 !important; font-size: 0.9em;"><span style="color: #000 !important; font-weight: 900 !important;">${tr('Hire', 'කුලී')}:</span><span style="color: #000 !important; font-weight: 900 !important;">${tr('Rs.', 'රු.')} -${formatNumber(hireAmount)}</span></div>
+                <div class="sb-charges" style="color: #000 !important;">
+                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-size: 0.9em;"><span style="color: #000 !important;">${tr('Advance', 'අත්තිකාරම්')}:</span><span style="color: #000 !important;">${tr('Rs.', 'රු.')} -${formatNumber(grandAdvanceAmount)}</span></div>
+                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-size: 0.9em;"><span style="color: #000 !important;">${tr('Hire', 'කුලී')}:</span><span style="color: #000 !important;">${tr('Rs.', 'රු.')} -${formatNumber(hireAmount)}</span></div>
                 </div>
                 ${deductionValue > 0 ? `<div class="total-row"><span>${tr('Deductions', 'අඩු කිරීම්')}${deductionNote ? ` (${deductionNote})` : ''}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(deductionValue)}</span></div>` : ''}
                 ${grandPaidAmount > 0 ? `<div class="total-row"><span>${tr('Paid Amount', 'ගෙවූ මුදල')}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(grandPaidAmount)}</span></div>` : ''}
