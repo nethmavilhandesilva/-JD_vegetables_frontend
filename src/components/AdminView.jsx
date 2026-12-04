@@ -3,6 +3,7 @@ import React, { useState, useMemo, forwardRef, useImperativeHandle } from 'react
 import { ThermalBillHTML, A4BillHTML } from './BillTemplates';
 import { SHOP_NAME, SHOP_PHONE, SHOP_TAGLINE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n/language';
+import { billDate } from '../utils/billDate';
 
 const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) => {
     const [searchQueries, setSearchQueries] = useState({
@@ -158,7 +159,7 @@ const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) =>
     const FarmerBillModal = ({ isOpen, onClose, title, sales }) => {
         if (!isOpen || !sales || sales.length === 0) return null;
 
-        const date = new Date().toLocaleDateString('si-LK');
+        const date = billDate(); // the working date
         const time = new Date().toLocaleTimeString('si-LK');
         const mobile = SHOP_PHONE;
         const displayName = sales[0].supplier_code || "";

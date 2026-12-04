@@ -35,7 +35,7 @@ const SalesReport = () => {
             }
         };
 
-        const date = new Date().toLocaleDateString();
+        const date = billDate(); // the working date
         const time = new Date().toLocaleTimeString();
         let totalAmountSum = 0;
         const consolidatedSummary = {};

@@ -81,7 +81,8 @@ const ViewSupplierBill = () => {
     const totalCustomerPackCost = items.reduce((s, i) => s + (parseFloat(i.CustomerPackCost) || 0), 0);
     const hireAmount = parseFloat(bill.hire_amount || 0);
     const netPayable = totalsupplierSales - advanceAmount - hireAmount + totalCustomerPackCost;
-    const date = billDate();
+    // Public page (no working date here): the working date the bill's sales were made on
+    const date = billDate(items.map(i => String(i.Date || '').slice(0, 10)).filter(Boolean).sort().pop() || bill.created_at);
     const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 
     // Build item summary data

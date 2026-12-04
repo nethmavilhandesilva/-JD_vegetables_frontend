@@ -1,6 +1,16 @@
+// The system's working date (the red date in the top bar, from /settings; Day End moves it on).
+// Layout sets it when the app loads. Bills print it instead of the computer's date.
+let workingDate = null;
+export const setWorkingDate = (value) => {
+    const m = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2})/);
+    workingDate = m ? m[1] : null;
+};
+
 // Date printed on bills as day/month/year, e.g. 18/11/2026.
-// Takes a Date, a 'YYYY-MM-DD' string (read as that calendar day) or nothing (today).
-export const billDate = (value = new Date()) => {
+// Takes a Date or a 'YYYY-MM-DD' string (read as that calendar day). Nothing = the working date
+// (the computer's date until the working date is loaded, e.g. on the public bill pages).
+export const billDate = (value) => {
+    if (value === undefined || value === null || value === '') value = workingDate || new Date();
     let d = value;
     if (typeof value === 'string') {
         const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);

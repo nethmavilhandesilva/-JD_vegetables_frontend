@@ -15,6 +15,7 @@ import AccountsModal from '../Accounts/AccountsModal';
 import { SHOP_NAME } from '../../config/shop';
 import { APP_BASE } from '../../config/paths';
 import { tr, LanguageToggle } from '../../i18n/language';
+import { setWorkingDate } from '../../utils/billDate';
 
 const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintMode }) => {
     const location = useLocation();
@@ -82,7 +83,9 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
             try {
                 const response = await api.get('/settings');
                 if (response.data) {
-                    setSettingValue(response.data.value || response.data[0]?.value || '');
+                    const value = response.data.value || response.data[0]?.value || '';
+                    setSettingValue(value);
+                    setWorkingDate(value); // the date printed on bills
                 }
             } catch (error) {
                 console.error("Error fetching settings data:", error);

@@ -6,9 +6,10 @@ import html2pdf from 'html2pdf.js';
 import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/shop';
 import { API_BASE_URL } from '../config/paths';
 import { tr } from '../i18n/language';
+import { billDate } from '../utils/billDate';
 
 // Copy the exact ThermalBillHTML function here
-const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch' }) => {
+const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch', printDate = null }) => {
     const formatNumber = (num) => {
         if (typeof num !== 'number' && typeof num !== 'string') return '0';
         const number = parseFloat(num);
@@ -23,7 +24,7 @@ const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAm
         }
     };
 
-    const date = new Date().toLocaleDateString();
+    const date = billDate(printDate);
     const time = new Date().toLocaleTimeString();
 
     const groupedById = new Map();
@@ -245,9 +246,11 @@ const PublicBill = () => {
     if (!billData) return <div className="p-10 text-center text-red-500">Bill Not Found.</div>;
 
     // Same lines as the printed customer bill: same item + same price = one line
-    const salesArray = combineCustomerBillLines(typeof billData.sales_data === 'string'
-        ? JSON.parse(billData.sales_data)
-        : billData.sales_data);
+    const rawSales = (typeof billData.sales_data === 'string' ? JSON.parse(billData.sales_data) : billData.sales_data) || [];
+    const salesArray = combineCustomerBillLines(rawSales);
+    // Public page (no working date here): the working date of the sale (saved with the link),
+    // or for older links the day the link was made
+    const billDay = rawSales.map(s => String(s.Date || '').slice(0, 10)).filter(Boolean).sort().pop() || billData.created_at || null;
 
     return (
         <div className="bg-gray-200 min-h-screen p-4 flex flex-col items-center">
@@ -271,7 +274,8 @@ const PublicBill = () => {
                         customerName: billData.customer_name,
                         mobile: billData.customer_mobile || SHOP_PHONE,
                         globalLoanAmount: billData.loan_amount || 0,
-                        billSize: '3inch'
+                        billSize: '3inch',
+                        printDate: billDay,
                     })
                 }} />
             </div>

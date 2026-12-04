@@ -175,7 +175,7 @@ export const supplierBillTotals = (supplierDetails = []) => {
 export const buildSupplierA4Bill = (supplierDetails = [], {
     selectedSupplier = '', currentBillNo = '', billWidth = '101mm', topMargin = '13mm',
     advanceAmount = 0, hireAmount = 0, payingAmount = 0, farmerLoanTotal = 0, isBulkPrintEnabled = true,
-    printDate = null, // date printed on the bill (default today), e.g. the sale date of an old bill
+    printDate = null, // date printed on the bill (default the working date), e.g. the sale date of an old bill
     printPackSheet = false, // page 2 (pack weights in columns) only when asked for
     deductions = 0, deductionNote = '', // other deductions (New Supplier Bills); 0 = no line
 } = {}) => {
@@ -598,7 +598,7 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
 export const buildSupplierThermalBill = (supplierDetails = [], {
     selectedSupplier = '', currentBillNo = '', billSize = '3inch',
     advanceAmount = 0, hireAmount = 0, payingAmount = 0, farmerLoanTotal = 0, isBulkPrintEnabled = true,
-    printDate = null, // date printed on the bill (default today), e.g. the sale date of an old bill
+    printDate = null, // date printed on the bill (default the working date), e.g. the sale date of an old bill
     printPackSheet = false, // page 2 (pack weights in columns) only when asked for
     deductions = 0, deductionNote = '', // other deductions (New Supplier Bills); 0 = no line
 } = {}) => {

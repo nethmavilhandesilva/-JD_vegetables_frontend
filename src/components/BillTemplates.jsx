@@ -69,7 +69,7 @@ const packDetailsPage = (salesData, billNo, customerName, width) => {
     </div>`;
 };
 
-// printDate: date printed on the bill ('YYYY-MM-DD', e.g. the bill date on New Bills); default today
+// printDate: date printed on the bill ('YYYY-MM-DD', e.g. the bill date on New Bills); default the working date
 export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch', paymentType, printDate = null }) => {
     const payment = paymentLabel(paymentType, salesData);
     const formatNumber = (num) => {
@@ -86,7 +86,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globa
         }
     };
 
-    const date = printDate ? billDate(printDate) : new Date().toLocaleDateString();
+    const date = billDate(printDate); // no printDate: the working date
     const time = new Date().toLocaleTimeString();
 
     console.log('[ThermalBillHTML] incoming salesData Kuliya check:', salesData.map(s => ({
@@ -311,7 +311,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
         return number.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
 
-    const date = printDate ? billDate(printDate) : new Date().toLocaleDateString('si-LK');
+    const date = billDate(printDate); // no printDate: the working date
     const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const groupedById = new Map();
