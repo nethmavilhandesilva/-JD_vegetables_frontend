@@ -919,16 +919,11 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     const salesVersionRef = useRef(null);   // version of the list we hold (see SalesEntryController@index)
     const salesFetchRef = useRef(null);     // in-flight poll, so polls never pile up
 
-    // ---- Date filter: an earlier day's bills from sales_histories, shown read only ----
+    // ---- Date filter: an earlier day's bills from sales_histories. New records, holds, prints and
+    // deletes of unprinted records go to sales_histories with that date (never to today's sales). ----
     const [historyDate, setHistoryDate] = useState('');
     const [historyLoading, setHistoryLoading] = useState(false);
     const historyDateRef = useRef('');
-    const historyBlocked = () => {
-        if (!historyDateRef.current) return false;
-        alert(tr(`You are viewing ${historyDateRef.current} (sales history, read only). Clear the date to enter or print today's bills.`,
-            `ඔබ ${historyDateRef.current} (විකුණුම් ඉතිහාසය, කියවීමට පමණි) බලමින් සිටී. අද බිල්පත් සඳහා දිනය ඉවත් කරන්න.`));
-        return true;
-    };
     // Save URL of a record: today's sales, or sales_histories while an earlier day is shown
     const saleUrl = (id) => (historyDateRef.current ? `/sales/history/${id}` : `${routes.sales}/${id}`);
     // Records from a history edit are shown the same way the history day was loaded
@@ -941,8 +936,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         const id = api.interceptors.request.use((config) => {
             const method = String(config.method || 'get').toLowerCase();
             const url = String(config.url || '');
-            // Editing an earlier day's record (PUT /sales/history/{id}) is the only write allowed
-            if (method !== 'get' && url.startsWith('/sales') && !(method === 'put' && url.startsWith('/sales/history/'))) {
+            // Only sales history may be written (/sales/history...): add, edit, hold, print, delete
+            if (method !== 'get' && url.startsWith('/sales') && !url.startsWith('/sales/history')) {
                 return Promise.reject(new Error(tr('Read-only: a sales history date is selected.', 'කියවීමට පමණි: විකුණුම් ඉතිහාස දිනයක් තෝරා ඇත.')));
             }
             return config;
@@ -1550,7 +1545,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
 
             // 1. Handle Given Amount
             if (currentFieldName === "given_amount") {
-                const success = await handleSubmitGivenAmount(e);
+                // Earlier day: the given amount is saved only on today's records, so straight to the bill
+                const success = historyDateRef.current ? true : await handleSubmitGivenAmount(e);
                 if (success) {
                     handlePrintAndClear();
                 }
@@ -2063,7 +2059,6 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         });
     };
     const handleDeleteRecord = async (saleId, groupIds = null) => {
-        if (historyBlocked()) return;
         const ids = groupIds && groupIds.length > 0 ? groupIds : [saleId];
         if (ids.some(isTempId)) return; // still saving
         const question = ids.length > 1
@@ -2072,7 +2067,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             : "Are you sure you want to delete this sales record?";
         if (!saleId || !window.confirm(question)) return;
         try {
-            for (const id of ids) await api.delete(`${routes.sales}/${id}`);
+            // Earlier day: only records not printed yet can be deleted (the server checks)
+            for (const id of ids) await api.delete(historyDateRef.current ? `/sales/history/${id}` : `${routes.sales}/${id}`);
             await fetchAllSalesRecords();
             updateState({ allSales: allSales.filter(s => !ids.includes(s.id)) });
             if (ids.includes(editingSaleId)) handleClearForm();
@@ -2213,12 +2209,6 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     // server), and the item + price stay filled so the next pack is just weight, Enter, Enter.
     const handleSubmit = async (e, opts = {}) => {
         e.preventDefault();
-        // Earlier day: a record can be edited (sales history is updated), nothing new added
-        if (historyDateRef.current && (editingSaleId === null || opts.pack)) {
-            alert(tr(`You are viewing ${historyDateRef.current} (sales history). Click a record in the table to edit it; new records can only be added to today's bills.`,
-                `ඔබ ${historyDateRef.current} (විකුණුම් ඉතිහාසය) බලමින් සිටී. සංස්කරණය කිරීමට වගුවේ වාර්තාවක් ක්ලික් කරන්න; නව වාර්තා එක් කළ හැක්කේ අද බිල්පත් වලට පමණි.`));
-            return;
-        }
         const isPackEntry = !!opts.pack;
         const formData = isPackEntry ? { ...state.formData, packs: '1', kuliya: '' } : state.formData;
         // NOTE: no isSubmitting guard here — each Enter press is a distinct, legitimate
@@ -2309,8 +2299,11 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             update_related_price: shouldUpdateRelatedPrice
         };
 
-        const url = isEditing ? saleUrl(editingSaleId) : routes.sales;
+        // Earlier day shown: a new record goes to sales_histories with that date
+        const historyDay = historyDateRef.current;
+        const url = isEditing ? saleUrl(editingSaleId) : (historyDay ? '/sales/history' : routes.sales);
         const method = isEditing ? "put" : "post";
+        if (historyDay && !isEditing) payload.date = historyDay;
 
         // --- INSTANT UI RESET: clear the form and jump the cursor to supplier_code right away
         // so data entry isn't blocked — but the table itself only updates once the record is
@@ -2371,7 +2364,16 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         const saveTask = (async () => {
             try {
                 const response = await api[method](url, payload);
-                const updatedSales = asShown(response.data.sales || [response.data.sale || response.data.data || response.data]);
+                const saved = response.data.sales || [response.data.sale || response.data.data || response.data];
+                // A new record stays part of the bill being entered (not "held"), on an earlier day too
+                const updatedSales = isEditing
+                    // Earlier day: an edited record keeps the status it has on screen (a record added
+                    // a moment ago stays on the bill being entered)
+                    ? asShown(saved).map(r => {
+                        const shown = historyDay && allSalesRef.current.find(x => x.id === r.id);
+                        return shown ? { ...r, bill_printed: shown.bill_printed } : r;
+                    })
+                    : saved.map(r => (historyDay ? { ...r, _history: true } : r));
                 const updatedIds = updatedSales.map(s => s.id);
                 if (lane === 'B') addLaneB(updatedIds); // before the record shows, so Bill 1 never takes it
                 commitSales(list => list
@@ -2499,7 +2501,6 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     // F5 hold: the screen clears at once; the hold is saved in the background
     const holdInFlightRef = useRef(false);
     const handleMarkAllProcessed = async () => {
-        if (historyBlocked()) return;
         if (holdInFlightRef.current) return;
         holdInFlightRef.current = true;
         try {
@@ -2530,7 +2531,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             }
 
             try {
-                const response = await api.post(routes.markAllProcessed, { sales_ids: [...ids] });
+                // Earlier day: the records become that day's unprinted bill in sales history
+                const response = await api.post(historyDateRef.current ? '/sales/history/hold' : routes.markAllProcessed, { sales_ids: [...ids] });
                 if (!response.data.success) throw new Error(response.data.message || 'Hold failed');
             } catch (err) {
                 console.error("Failed to mark sales as processed:", err.message);
@@ -2554,8 +2556,9 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     };
 
     // paymentType: the Credit / Cash choice ('Y' / 'N'), printed small at the bottom of the bill
+    // Earlier day shown: the bill shows that date (otherwise the working date)
     const buildFullReceiptHTML = (salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch', paymentType = creditFlag) => {
-        return ThermalBillHTML({ salesData, billNo, customerName, mobile, globalLoanAmount, billSize, paymentType });
+        return ThermalBillHTML({ salesData, billNo, customerName, mobile, globalLoanAmount, billSize, paymentType, printDate: historyDateRef.current || null });
     };
 
     const formatReceiptValue = (value) => {
@@ -2565,7 +2568,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         return num.toFixed(2);
     };
     const buildA4ReceiptHTML = (salesData, billNo, customerName, mobile, globalLoanAmount = 0, paymentType = creditFlag) => {
-        return A4BillHTML({ salesData, billNo, customerName, mobile, globalLoanAmount, paymentType });
+        return A4BillHTML({ salesData, billNo, customerName, mobile, globalLoanAmount, paymentType, printDate: historyDateRef.current || null });
     };
 
     // F2 quick preview: shows the bill exactly as F1 would print it, built straight from
@@ -2626,7 +2629,6 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     // In your SalesEntry component, modify the handlePrintAndClear function:
 
     const handlePrintAndClear = async () => {
-        if (historyBlocked()) return;
         // If any record submitted moments ago is still mid-request, wait for it to land
         // before deciding what belongs on this bill — otherwise it can get left out.
         const pendingSaves = pendingSaveRequestsRef.current.slice();
@@ -2742,7 +2744,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         try {
             const { idsToMark, customerName, billFinalTotal } = job;
 
-            const printResponse = await api.post(routes.markPrinted, {
+            // Earlier day: bill number + printed in sales history (no SMS)
+            const printResponse = await api.post(historyDateRef.current ? '/sales/history/mark-printed' : routes.markPrinted, {
                 sales_ids: idsToMark,
                 credit_transaction: job.creditFlag,
                 telephone_no: job.telephoneNo,
@@ -2971,7 +2974,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 )}
                                                 {historyDate && (
                                                     <span style={{ color: '#f59e0b', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
-                                                        {historyLoading ? tr('Loading...', 'පූරණය වෙමින්...') : tr('History · click a record to edit', 'ඉතිහාසය · සංස්කරණයට වාර්තාවක් ක්ලික් කරන්න')}
+                                                        {historyLoading ? tr('Loading...', 'පූරණය වෙමින්...') : tr(`New bills are saved for ${historyDate}`, `නව බිල්පත් ${historyDate} දිනයට සුරැකේ`)}
                                                     </span>
                                                 )}
                                             </div>
