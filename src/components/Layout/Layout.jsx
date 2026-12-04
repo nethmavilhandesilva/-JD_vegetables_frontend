@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import api from '../../api';
 import ItemReportModal from '../Itemrepo/ItemReportModal';
 import WeightReportModal from '../WeightReport/WeightReportModal';
 import GrnSaleReportModal from '../GrnSale/ReportModal';
@@ -16,6 +15,8 @@ import { SHOP_NAME } from '../../config/shop';
 import { APP_BASE } from '../../config/paths';
 import { tr, LanguageToggle } from '../../i18n/language';
 import { setWorkingDate } from '../../utils/billDate';
+import { useQuery } from '@tanstack/react-query';
+import { settingsQuery } from '../../queries/salesEntryQueries';
 
 const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintMode }) => {
     const location = useLocation();
@@ -78,22 +79,15 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
             window.location.href = `${BASE_URL}/login`;
         }
 
-        // 2. Fetch Setting Value
-        const fetchSettings = async () => {
-            try {
-                const response = await api.get('/settings');
-                if (response.data) {
-                    const value = response.data.value || response.data[0]?.value || '';
-                    setSettingValue(value);
-                    setWorkingDate(value); // the date printed on bills
-                }
-            } catch (error) {
-                console.error("Error fetching settings data:", error);
-            }
-        };
-
-        fetchSettings();
     }, [BASE_URL]);
+
+    // 2. Working date (the red date): shared, cached query instead of a request on every page
+    const { data: workingDate } = useQuery(settingsQuery);
+    useEffect(() => {
+        if (workingDate === undefined) return;
+        setSettingValue(workingDate);
+        setWorkingDate(workingDate); // the date printed on bills
+    }, [workingDate]);
 
     // Sync local print mode with parent component if setPrintMode is provided
     useEffect(() => {

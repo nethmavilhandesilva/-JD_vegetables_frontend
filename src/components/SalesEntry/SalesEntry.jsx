@@ -13,6 +13,8 @@ import { billKuliya } from '../../utils/billDate';
 import { combineCustomerBillLines, enteredWeight } from '../../utils/combineCustomerBillLines';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n/language';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { customersQuery, itemsQuery, suppliersQuery, salesTodayQuery, refreshSalesToday, loanAmountQuery } from '../../queries/salesEntryQueries';
 
 const routes = {
     markPrinted: "/sales/mark-printed",
@@ -813,6 +815,7 @@ const hasPending = (row) => !!row && (row._pending || (row.group_members || []).
 // One shared formatter: creating Intl.NumberFormat per value was slow on large tables
 const DECIMAL_FORMAT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimalShared = (value) => DECIMAL_FORMAT.format(Number(value || 0));
+const NO_ROWS = []; // stable empty list while a query has no data yet
 const initialFormData = { customer_code: "", customer_name: "", supplier_code: "", code: "", item_code: "", item_name: "", weight: "", price_per_kg: "", pack_due: "", total: "", packs: "", given_amount: "", pack_cost: "", telephone_no: "", kuliya: "", };
 const fieldOrder = ["telephone_no", "supplier_code", "customer_code_input", "customer_code_select", "item_code_select", "weight", "price_per_kg_grid_item", "packs", "kuliya"];
 const skipMap = { telephone_no: "supplier_code", supplier_code: "customer_code_input", customer_code_input: "item_code_select", customer_code_select: "item_code_select", given_amount: "customer_code_input", item_code_select: "weight", price_per_kg: "packs", price_per_kg_grid_item: "packs", packs: "kuliya", kuliya: null };
@@ -908,16 +911,21 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     const updateState = (updates) => setState(prev => ({ ...prev, ...updates }));
 
     const { allSales, customerSearchInput, selectedPrintedCustomer, selectedUnprintedCustomer, editingSaleId,
-        searchQueries, errors, loanAmount, isManualClear, formData, packCost, isLoading, customers,
-        items, suppliers, isPrinting, billSize, gridPricePerKg, selectedSaleForBreakdown, currentUser,
+        searchQueries, errors, loanAmount, isManualClear, formData, packCost, isLoading,
+        isPrinting, billSize, gridPricePerKg, selectedSaleForBreakdown, currentUser,
     } = state;
+
+    // ---- Customers, items, suppliers: TanStack Query cache shared by every screen and both
+    // Dual Bill panels (downloaded once; shown at once when the screen is opened again) ----
+    const queryClient = useQueryClient();
+    const customers = useQuery(customersQuery).data ?? NO_ROWS;
+    const items = useQuery(itemsQuery).data ?? NO_ROWS;
+    const suppliers = useQuery(suppliersQuery).data ?? NO_ROWS;
 
     // ---- Sales data from the database (one source for the whole screen) ----
     // allSalesRef always holds the newest list, so async code (printing) never uses a stale copy.
     const allSalesRef = useRef(allSales);
     allSalesRef.current = allSales;
-    const salesVersionRef = useRef(null);   // version of the list we hold (see SalesEntryController@index)
-    const salesFetchRef = useRef(null);     // in-flight poll, so polls never pile up
 
     // ---- Date filter: an earlier day's bills from sales_histories. New records, holds, prints and
     // deletes of unprinted records go to sales_histories with that date (never to today's sales). ----
@@ -1310,76 +1318,63 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
     const formatDecimal = formatDecimalShared;
 
 
+    // Loan amount of a customer: cached briefly (TanStack Query), so clicking customers is instant
     const fetchLoanAmount = async (customerCode) => {
         if (!customerCode) return updateState({ loanAmount: 0 });
         try {
-            const response = await api.post(routes.getLoanAmount, { customer_short_name: customerCode });
-            updateState({ loanAmount: parseFloat(response.data.total_loan_amount) || 0 });
+            updateState({ loanAmount: await queryClient.fetchQuery(loanAmountQuery(customerCode)) });
         } catch { updateState({ loanAmount: 0 }); }
     };
 
-    const fetchInitialData = async () => {
-        try {
-            const userData = JSON.parse(localStorage.getItem('user'));
-            const [resSales, resCustomers, resItems, resSuppliers] = await Promise.all([
-                api.get(routes.sales), api.get(routes.customers), api.get(routes.items), api.get(routes.suppliers)
-            ]);
-            const salesData = resSales.data.data || resSales.data.sales || resSales.data || [];
-            salesVersionRef.current = resSales.data.version || null;
-            const customersData = resCustomers.data.data || resCustomers.data.customers || resCustomers.data || [];
-            const itemsData = resItems.data.data || resItems.data.items || resItems.data || [];
-            const suppliersData = resSuppliers.data.data || resSuppliers.data.suppliers || resSuppliers.data || [];
-            updateState({
-                allSales: salesData,
-                customers: customersData,
-                items: itemsData,
-                suppliers: suppliersData,
-                isLoading: false,
-                currentUser: userData
-            });
-        } catch {
-            updateState({ errors: { form: 'Failed to load data. Check console.' } });
-        }
+    // ---- Today's sales: one TanStack Query shared by the app and both Dual Bill panels. It polls
+    // every 3 s while the tab is visible and on window focus, sending the version it holds (the
+    // server answers "unchanged" when nothing moved). A server answer is applied only when it cannot
+    // overwrite newer data on screen: never while saves are running, never when the request was
+    // sent before the last change on screen. A skipped answer is fetched again in full afterwards.
+    const lastAppliedSalesRef = useRef(null);  // the server data shown now
+    const serverListRef = useRef(null);        // the list that data produced (to spot changes on screen)
+    const lastLocalChangeRef = useRef(0);      // when the list on screen last changed by itself
+    const salesResyncRef = useRef(false);      // an answer was skipped: fetch again when quiet
+    useEffect(() => {
+        if (allSales !== serverListRef.current) lastLocalChangeRef.current = Date.now();
+    }, [allSales]);
+    const applyServerSales = (data) => {
+        lastAppliedSalesRef.current = data;
+        // Keep records that are still being saved
+        const stillSaving = allSalesRef.current.filter(s => isTempId(s.id));
+        const list = stillSaving.length ? data.sales.concat(stillSaving) : data.sales;
+        serverListRef.current = list;
+        allSalesRef.current = list;
+        updateState({ allSales: list });
+    };
+    const canApplyServerSales = (data) => !historyDateRef.current && data && data !== lastAppliedSalesRef.current
+        && pendingSaveRequestsRef.current.length === 0 && data.startedAt >= lastLocalChangeRef.current;
+    // Fetch again in full once no save is running (an answer was skipped while busy)
+    const resyncSalesWhenQuiet = () => {
+        if (!salesResyncRef.current || pendingSaveRequestsRef.current.length > 0 || historyDateRef.current) return;
+        salesResyncRef.current = false;
+        refreshSalesToday(queryClient, { force: true });
     };
 
-    // Lightweight refresh of just the sales list (used for real-time sidebar sync, no full page reload)
-    // Polls send the version we hold: when the database has not changed the server answers
-    // {unchanged: true} and nothing re-renders. force=true always downloads the full list.
-    // Returns the newest sales list.
+    const salesQuery = useQuery({ ...salesTodayQuery(queryClient), enabled: !historyDate });
+    useEffect(() => {
+        const data = salesQuery.data;
+        if (!data || historyDateRef.current || data === lastAppliedSalesRef.current) return;
+        if (canApplyServerSales(data)) applyServerSales(data);
+        else { salesResyncRef.current = true; resyncSalesWhenQuiet(); }
+    }, [salesQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Refresh the sales now (after a save, print, hold, ...) and return the newest list.
+    // force = full download (not only the version check).
     const fetchSalesOnly = async ({ force = false } = {}) => {
-        if (!force && salesFetchRef.current) return salesFetchRef.current;
         if (historyDateRef.current) return allSalesRef.current; // history day shown: no live refresh
-        const run = (async () => {
-            try {
-                const listAtStart = allSalesRef.current;
-                const params = !force && salesVersionRef.current ? { version: salesVersionRef.current } : {};
-                const res = await api.get(routes.sales, { params });
-                if (res.data?.unchanged || historyDateRef.current) return allSalesRef.current;
-                // While saves are still in flight, or if the list changed during this request,
-                // this answer may be older than what is on screen: skip it (the next poll,
-                // 3 s later, brings the newest data). Keeps fast entry smooth.
-                if (!force && (allSalesRef.current !== listAtStart || pendingSaveRequestsRef.current.length > 0)) {
-                    return allSalesRef.current;
-                }
-                const serverSales = res.data.data || res.data.sales || (Array.isArray(res.data) ? res.data : []);
-                salesVersionRef.current = res.data.version || null;
-                // Keep records that are still being saved
-                const stillSaving = allSalesRef.current.filter(s => isTempId(s.id));
-                const salesData = stillSaving.length ? serverSales.concat(stillSaving) : serverSales;
-                allSalesRef.current = salesData;
-                updateState({ allSales: salesData });
-                return salesData;
-            } catch (error) {
-                console.error("Failed to refresh sales data:", error);
-                return allSalesRef.current;
-            }
-        })();
-        if (!force) salesFetchRef.current = run;
         try {
-            return await run;
-        } finally {
-            if (salesFetchRef.current === run) salesFetchRef.current = null;
+            const data = await refreshSalesToday(queryClient, { force });
+            if (canApplyServerSales(data)) applyServerSales(data);
+        } catch (error) {
+            console.error("Failed to refresh sales data:", error);
         }
+        return allSalesRef.current;
     };
 
     // Date filter: load that day's records from sales_histories (empty date = back to today's live sales)
@@ -1389,6 +1384,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             historyDateRef.current = '';
             setHistoryDate('');
             updateState(reset);
+            lastAppliedSalesRef.current = null; // today's list must be shown again (not the history day)
             await fetchSalesOnly({ force: true });
             return;
         }
@@ -1409,18 +1405,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         }
     };
 
-    // Poll the database periodically so the printed/unprinted sidebars stay live without reloading the page
-    useEffect(() => {
-        const interval = setInterval(() => {
-            if (!document.hidden) fetchSalesOnly();
-        }, 3000);
-        const onVisible = () => { if (!document.hidden) fetchSalesOnly(); };
-        document.addEventListener('visibilitychange', onVisible);
-        return () => {
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', onVisible);
-        };
-    }, []);
+    // Live sidebars: polling every 3 s, on tab return and on window focus is done by the
+    // TanStack sales query above (refetchInterval / refetchOnWindowFocus).
 
     useEffect(() => {
         if (displayedSales.length > 0) {
@@ -1530,14 +1516,11 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         if (!state.priceManuallyChanged) updateState({ gridPricePerKg: formData.price_per_kg });
     }, [formData.weight, formData.price_per_kg, formData.packs, formData.pack_due]);
 
+    // New bill: the supplier code is entered first (the lists come from the TanStack cache)
     useEffect(() => {
-        const handleWindowFocus = () => { fetchSalesOnly(); };
-        window.addEventListener('focus', handleWindowFocus);
-        return () => window.removeEventListener('focus', handleWindowFocus);
-    }, []);
-
-    // New bill: the supplier code is entered first
-    useEffect(() => { fetchInitialData(); if (lane !== 'B') refs.supplier_code.current?.focus(); }, []);
+        updateState({ currentUser: JSON.parse(localStorage.getItem('user')) });
+        if (lane !== 'B') refs.supplier_code.current?.focus();
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleKeyDown = async (e, currentFieldName) => {
         if (e.key === "Enter") {
@@ -2202,6 +2185,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             fetchAllSalesRecords();
         } finally {
             pendingSaveRequestsRef.current = pendingSaveRequestsRef.current.filter(p => p !== tracked);
+            resyncSalesWhenQuiet();
         }
     };
 
@@ -2393,6 +2377,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             await saveTask;
         } finally {
             pendingSaveRequestsRef.current = pendingSaveRequestsRef.current.filter(p => p !== saveTask);
+            resyncSalesWhenQuiet();
         }
     };
     const handleCustomerClick = async (type, customerCode, billNo = null, salesRecords = []) => {
