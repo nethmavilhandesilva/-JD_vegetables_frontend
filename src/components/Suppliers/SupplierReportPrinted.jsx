@@ -5,7 +5,7 @@ import { SHOP_PHONE, SHOP_TAGLINE } from '../../config/shop';
 import { STORAGE_URL } from '../../config/paths';
 import { tr } from '../../i18n/language';
 import { billDate, totalKuliya, showBagCostLine } from '../../utils/billDate';
-import { supplierChargesBoxRow } from '../../utils/supplierBillPrint';
+import { supplierChargesBoxRow, SUPPLIER_BILL_INK_CSS } from '../../utils/supplierBillPrint';
 import SupplierReportDialog from './SupplierReportDialog';
 
 const SupplierReport = () => {
@@ -557,7 +557,8 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
         const netPayable = totalsupplierSales - advanceAmount - (parseFloat(paymentAmount) || 0);
 
         return `
-<div style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; font-family:'Courier New', monospace; color:#000; background:#fff;">
+<style>${SUPPLIER_BILL_INK_CSS}</style>
+<div class="sb-ink" style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; color:#000; background:#fff;">
     <div style="text-align:center; font-weight:bold;">
         <div style="font-size:24px;">xxxx</div>
         <div style="display:flex; justify-content:center; align-items:center; gap:15px; margin:12px 0;">

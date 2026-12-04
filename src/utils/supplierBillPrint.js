@@ -5,6 +5,17 @@ import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/sh
 import { tr } from '../i18n/language';
 import { billDate, totalKuliya, showBagCostLine } from './billDate';
 
+// Supplier bills print in solid black: Arial Bold (Iskoola Pota and Courier New have no real bold,
+// so on paper the text came out thin and grey) with a hairline outline. Sinhala letters, which Arial
+// does not have, come from the Sinhala fonts after it. Scoped to the bill and pack-sheet boxes.
+export const SUPPLIER_BILL_INK_CSS = `
+.sb-ink, .sb-ink *, .bill-border, .bill-border *, .supplier-pack-page, .supplier-pack-page * {
+    font-family: Arial, 'Helvetica Neue', 'Noto Sans Sinhala', 'Iskoola Pota', sans-serif !important;
+    color: #000 !important;
+    font-weight: 700 !important;
+    -webkit-text-stroke: 0.3px #000;
+}`;
+
 // Advance and Hire on every supplier bill: bold black text (no box), so
 // the amounts taken off the bill stand out. `lines` = [[label, amountText], ...].
 // Returns one table row (colspan 2) for the thermal-style bills.
@@ -425,6 +436,7 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
     <meta charset="UTF-8">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        ${SUPPLIER_BILL_INK_CSS}
         
         body { 
             font-family: 'Iskoola Pota', Arial, sans-serif; 
@@ -661,6 +673,7 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
 <html>
 <head>
 <style>
+    ${SUPPLIER_BILL_INK_CSS}
     @page {
         size: 80mm auto;
         margin: 0mm;
@@ -686,7 +699,7 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
 </style>
 </head>
 <body>
-<div style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; font-family:'Courier New', monospace; color:#000; background:#fff;">
+<div class="sb-ink" style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; color:#000; background:#fff;">
     <div style="text-align:center; font-weight:bold;">
         <div style="font-size:24px;">${SHOP_NAME} (${SHOP_STALL_NO})</div>
         <div style="display:flex; justify-content:center; align-items:center; gap:15px; margin:12px 0;">

@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 
-// Accounts > Cheques: enter customer cheques (customer, dates, amount); the table below is in cheque
-// date order (from the server). "Cash or Bank" and "Given To" are filled in later, in the table.
-// The customer code in the table opens that cheque in the form to change or delete it.
+// Accounts > Cheques. Two pages, both in cheque date order (from the server):
+//  - Cheques: cheques whose status is not chosen yet; green when the cheque date is today or
+//    earlier. Choosing a status (get cash / deposit to bank / given to) moves it to the Cheque List.
+//  - Cheque List: cheques with a status. A deposited cheque is clicked to mark it credited or returned.
+// The customer code opens the cheque in the form to change its details or delete it.
+// Statuses (payment_option): cash, bank (deposited), given (+ given_to name), credited, returned.
 
 const money = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Local calendar day (toISOString would give yesterday before 5:30 am in Sri Lanka)
@@ -19,56 +22,60 @@ const apiError = (err) => {
     return err?.response?.data?.message || tr('Something went wrong. Please try again.', 'දෝෂයක් සිදු විය. නැවත උත්සාහ කරන්න.');
 };
 
-/** "Cash or Bank" and "Given To" of one cheque, changed in the table and saved straight away. */
-function StatusCells({ cheque, optionLabels, onSaved, onError }) {
-    const [name, setName] = useState(cheque.given_to || '');
+const statusText = (status) => ({
+    cash: tr('Get cash', 'මුදල් ලබා ගැනීම'),
+    bank: tr('Deposited to bank', 'බැංකුවේ තැන්පත් කළා'),
+    given: tr('Given to', 'ලබා දුන්නා'),
+    credited: tr('Credited', 'බැර විය'),
+    returned: tr('Returned', 'ආපසු පැමිණියා'),
+}[status] || tr('Not chosen', 'තෝරා නැත'));
+const statusBadge = { cash: 'bg-success', bank: 'bg-primary', given: 'bg-secondary', credited: 'bg-success', returned: 'bg-danger' };
+
+/** The status dropdown on the Cheques page. "Given to" first asks for the person's name. */
+function StatusPicker({ cheque, onSave }) {
+    const [askName, setAskName] = useState(false);
+    const [name, setName] = useState('');
     const [saving, setSaving] = useState(false);
-    const [saved, setSaved] = useState(false);
-    useEffect(() => { setName(cheque.given_to || ''); }, [cheque.given_to]);
+    const nameRef = useRef(null);
+    const label = tr(`for the cheque of ${cheque.customer_code}, ${cheque.cheque_date}`, `${cheque.customer_code}, ${cheque.cheque_date} චෙක්පත සඳහා`);
 
     const save = async (changes) => {
         setSaving(true);
-        setSaved(false);
-        try {
-            const { data } = await api.patch(`/accounts/cheques/${cheque.id}/status`, changes);
-            onSaved(data);
-            setSaved(true);
-        } catch (err) {
-            setName(cheque.given_to || '');
-            onError(err);
-        } finally {
-            setSaving(false);
-        }
+        const ok = await onSave(cheque, changes);
+        if (!ok) setSaving(false); // on success the row moves to the Cheque List
     };
     const saveName = () => {
-        if (name.trim() !== (cheque.given_to || '')) save({ given_to: name.trim() });
+        if (!name.trim()) { nameRef.current?.focus(); return; }
+        save({ payment_option: 'given', given_to: name.trim() });
     };
-    const label = tr(`for the cheque of ${cheque.customer_code}, ${cheque.cheque_date}`, `${cheque.customer_code}, ${cheque.cheque_date} චෙක්පත සඳහා`);
 
+    if (askName) {
+        return (
+            <div className="d-flex flex-wrap align-items-center gap-1">
+                <input ref={nameRef} autoFocus className="form-control form-control-sm" style={{ maxWidth: 220 }} maxLength={255} autoComplete="off"
+                    placeholder={tr('Given to (name)', 'ලබා දුන් අයගේ නම')} aria-label={`${tr('Given to (name)', 'ලබා දුන් අයගේ නම')} ${label}`}
+                    value={name} disabled={saving} onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); saveName(); }
+                        if (e.key === 'Escape') { e.stopPropagation(); setAskName(false); }
+                    }} />
+                <button type="button" className="btn btn-sm btn-success fw-bold" disabled={saving} onClick={saveName}>{tr('Save', 'සුරකින්න')}</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={saving} onClick={() => setAskName(false)}>{tr('Cancel', 'අවලංගු')}</button>
+            </div>
+        );
+    }
     return (
-        <>
-            <td>
-                <select className={`form-select form-select-sm fw-semibold ${cheque.payment_option === 'cash' ? 'text-success' : cheque.payment_option === 'bank' ? 'text-primary' : 'text-muted'}`}
-                    value={cheque.payment_option || ''} disabled={saving} aria-label={`${tr('Cash or Bank', 'මුදල් හෝ බැංකුව')} ${label}`}
-                    onChange={(e) => save({ payment_option: e.target.value || null })}>
-                    <option value="">{tr('Not chosen', 'තෝරා නැත')}</option>
-                    {Object.entries(optionLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-                </select>
-            </td>
-            <td>
-                <div className="d-flex align-items-center gap-1">
-                    <input className="form-control form-control-sm" maxLength={255} autoComplete="off" value={name} disabled={saving}
-                        aria-label={`${tr('Given To', 'ලබා දුන් අය')} ${label}`} placeholder={tr('Name', 'නම')}
-                        onChange={(e) => { setName(e.target.value); setSaved(false); }}
-                        onBlur={saveName}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); }
-                            if (e.key === 'Escape') { e.stopPropagation(); setName(cheque.given_to || ''); }
-                        }} />
-                    <span className="text-success fw-bold" style={{ width: 16 }} aria-live="polite">{saving ? '…' : saved ? '✓' : ''}</span>
-                </div>
-            </td>
-        </>
+        <select className="form-select form-select-sm fw-semibold text-muted" style={{ maxWidth: 260 }} value="" disabled={saving}
+            aria-label={`${tr('Status', 'තත්ත්වය')} ${label}`}
+            onChange={(e) => {
+                const value = e.target.value;
+                if (value === 'given') { setName(''); setAskName(true); } else if (value) save({ payment_option: value });
+            }}>
+            <option value="">{statusText(null)}</option>
+            <option value="cash">{statusText('cash')}</option>
+            <option value="bank">{tr('Deposit to bank', 'බැංකුවේ තැන්පත් කිරීම')}</option>
+            <option value="given">{statusText('given')}</option>
+        </select>
     );
 }
 
@@ -79,13 +86,11 @@ export default function ChequesPanel() {
     const [form, setForm] = useState(emptyCheque);
     const [editingId, setEditingId] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [msg, setMsg] = useState(null); // { ok, text }
+    const [msg, setMsg] = useState(null); // form message { ok, text }
+    const [listMsg, setListMsg] = useState(null); // status message { ok, text }
+    const [page, setPage] = useState('pending'); // pending (Cheques) | list (Cheque List)
+    const [actionsFor, setActionsFor] = useState(null); // Cheque List row showing its options
     const codeRef = useRef(null);
-
-    const optionLabels = {
-        cash: tr('Get cash', 'මුදල් ලබා ගැනීම'),
-        bank: tr('Deposit in bank', 'බැංකුවේ තැන්පත් කිරීම'),
-    };
 
     const load = useCallback(async () => {
         try {
@@ -101,13 +106,16 @@ export default function ChequesPanel() {
 
     useEffect(() => { load(); }, [load]);
 
+    const pending = useMemo(() => cheques.filter((c) => !c.payment_option), [cheques]);
+    const listed = useMemo(() => cheques.filter((c) => c.payment_option), [cheques]);
+
     const clearForm = () => {
         setForm(emptyCheque());
         setEditingId(null);
         codeRef.current?.focus();
     };
 
-    // Saves or deletes, then clears the form and reads the list again
+    // Saves or deletes from the form, then clears it and reads the list again
     const run = async (request, okText) => {
         if (saving) return;
         setSaving(true);
@@ -134,10 +142,7 @@ export default function ChequesPanel() {
     const edit = (c) => {
         setMsg(null);
         setEditingId(c.id);
-        setForm({
-            customer_code: c.customer_code, received_date: c.received_date, cheque_date: c.cheque_date,
-            amount: String(c.amount),
-        });
+        setForm({ customer_code: c.customer_code, received_date: c.received_date, cheque_date: c.cheque_date, amount: String(c.amount) });
         codeRef.current?.focus(); // also scrolls up to the form
     };
 
@@ -146,7 +151,44 @@ export default function ChequesPanel() {
         run(() => api.delete(`/accounts/cheques/${editingId}`), tr('Cheque deleted.', 'චෙක්පත මකා දමන ලදී.'));
     };
 
+    // Status change from either page. Returns true when saved.
+    const setStatus = async (cheque, changes, okText) => {
+        setListMsg(null);
+        try {
+            const { data } = await api.patch(`/accounts/cheques/${cheque.id}/status`, changes);
+            setCheques((list) => list.map((x) => (x.id === data.id ? data : x)));
+            setActionsFor(null);
+            setListMsg({ ok: true, text: okText });
+            return true;
+        } catch (err) {
+            setListMsg({ ok: false, text: apiError(err) });
+            return false;
+        }
+    };
+    const moveToList = (cheque, changes) => setStatus(cheque, changes,
+        tr(`${cheque.customer_code} (${cheque.cheque_date}): ${statusText(changes.payment_option)}. Moved to the Cheque List.`,
+            `${cheque.customer_code} (${cheque.cheque_date}): ${statusText(changes.payment_option)}. චෙක්පත් ලැයිස්තුවට ගෙන යන ලදී.`));
+
     const field = (key) => ({ value: form[key], required: true, onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })) });
+    const codeCell = (c) => (
+        <td>
+            <button type="button" className="btn btn-link p-0 fw-bold" disabled={saving} onClick={() => edit(c)}
+                title={tr('Change or delete this cheque', 'මෙම චෙක්පත වෙනස් කරන්න හෝ මකන්න')}>{c.customer_code}</button>
+        </td>
+    );
+    const head = (
+        <thead><tr>
+            <th>{tr('Customer Code', 'පාරිභෝගික කේතය')}</th>
+            <th>{tr('Received Date', 'ලැබුණු දිනය')}</th>
+            <th>{tr('Cheque Date', 'චෙක්පත් දිනය')}</th>
+            <th className="text-end">{tr('Amount (Rs.)', 'මුදල (රු.)')}</th>
+            <th>{tr('Status', 'තත්ත්වය')}</th>
+        </tr></thead>
+    );
+    const emptyRow = (text) => (
+        <tr><td colSpan={5} className="text-center text-muted py-3">{loading ? tr('Loading...', 'පූරණය වෙමින්...') : text}</td></tr>
+    );
+    const due = today();
 
     return (
         <>
@@ -190,42 +232,93 @@ export default function ChequesPanel() {
                 </div>
             </form>
 
+            <div className="btn-group mb-2" role="group" aria-label={tr('Cheque pages', 'චෙක්පත් පිටු')}>
+                <button type="button" className={`btn fw-bold ${page === 'pending' ? 'btn-success' : 'btn-outline-success'}`} aria-pressed={page === 'pending'}
+                    onClick={() => { setPage('pending'); setListMsg(null); }}>
+                    {tr('Cheques', 'චෙක්පත්')} ({pending.length})
+                </button>
+                <button type="button" className={`btn fw-bold ${page === 'list' ? 'btn-success' : 'btn-outline-success'}`} aria-pressed={page === 'list'}
+                    onClick={() => { setPage('list'); setListMsg(null); setActionsFor(null); }}>
+                    {tr('Cheque List', 'චෙක්පත් ලැයිස්තුව')} ({listed.length})
+                </button>
+            </div>
+            {listMsg && <div role="status" className={`alert alert-${listMsg.ok ? 'success' : 'danger'} py-2`}>{listMsg.text}</div>}
+
             <div className="table-responsive">
                 <table className="table table-sm table-bordered align-middle bg-white mb-0">
-                    <thead><tr>
-                        <th>{tr('Customer Code', 'පාරිභෝගික කේතය')}</th>
-                        <th>{tr('Received Date', 'ලැබුණු දිනය')}</th>
-                        <th>{tr('Cheque Date', 'චෙක්පත් දිනය')}</th>
-                        <th className="text-end">{tr('Amount (Rs.)', 'මුදල (රු.)')}</th>
-                        <th>{tr('Cash or Bank', 'මුදල් හෝ බැංකුව')}</th>
-                        <th>{tr('Given To', 'ලබා දුන් අය')}</th>
-                    </tr></thead>
-                    <tbody>
-                        {(loading || cheques.length === 0) && (
-                            <tr><td colSpan={6} className="text-center text-muted py-3">
-                                {loading ? tr('Loading...', 'පූරණය වෙමින්...') : tr('No cheques yet. Add one above.', 'තවම චෙක්පත් නැත. ඉහළින් එකක් එක් කරන්න.')}
-                            </td></tr>
-                        )}
-                        {cheques.map((c) => (
-                            <tr key={c.id} className={editingId === c.id ? 'table-warning' : ''}>
-                                <td>
-                                    <button type="button" className="btn btn-link p-0 fw-bold" disabled={saving} onClick={() => edit(c)}
-                                        title={tr('Edit or delete this cheque', 'මෙම චෙක්පත සංස්කරණය කරන්න හෝ මකන්න')}>{c.customer_code}</button>
-                                </td>
-                                <td className="text-nowrap">{c.received_date}</td>
-                                <td className="text-nowrap fw-semibold">{c.cheque_date}</td>
-                                <td className="text-end">{money(c.amount)}</td>
-                                <StatusCells cheque={c} optionLabels={optionLabels}
-                                    onSaved={(updated) => setCheques((list) => list.map((x) => (x.id === updated.id ? updated : x)))}
-                                    onError={(err) => setMsg({ ok: false, text: apiError(err) })} />
-                            </tr>
-                        ))}
-                    </tbody>
+                    {head}
+                    {page === 'pending' ? (
+                        <tbody>
+                            {(loading || pending.length === 0) && emptyRow(tr('No cheques waiting. Add one above.', 'බලාපොරොත්තුවෙන් චෙක්පත් නැත. ඉහළින් එකක් එක් කරන්න.'))}
+                            {pending.map((c) => (
+                                // Green: the cheque date is today or earlier (can be cashed / deposited now)
+                                <tr key={c.id} className={editingId === c.id ? 'table-warning' : c.cheque_date <= due ? 'table-success' : ''}>
+                                    {codeCell(c)}
+                                    <td className="text-nowrap">{c.received_date}</td>
+                                    <td className="text-nowrap fw-semibold">{c.cheque_date}</td>
+                                    <td className="text-end">{money(c.amount)}</td>
+                                    <td><StatusPicker cheque={c} onSave={moveToList} /></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    ) : (
+                        <tbody>
+                            {(loading || listed.length === 0) && emptyRow(tr('No cheques in the list yet.', 'ලැයිස්තුවේ තවම චෙක්පත් නැත.'))}
+                            {listed.map((c) => (
+                                <React.Fragment key={c.id}>
+                                    <tr className={editingId === c.id ? 'table-warning' : ''}>
+                                        {codeCell(c)}
+                                        <td className="text-nowrap">{c.received_date}</td>
+                                        <td className="text-nowrap fw-semibold">{c.cheque_date}</td>
+                                        <td className="text-end">{money(c.amount)}</td>
+                                        <td>
+                                            <button type="button" className={`btn btn-sm badge border-0 fs-6 ${statusBadge[c.payment_option] || 'bg-secondary'}`}
+                                                aria-expanded={actionsFor === c.id} onClick={() => setActionsFor(actionsFor === c.id ? null : c.id)}
+                                                title={c.payment_option === 'bank' ? tr('Mark credited or returned', 'බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කරන්න') : tr('Options', 'විකල්ප')}>
+                                                {statusText(c.payment_option)}{c.payment_option === 'given' && c.given_to ? `: ${c.given_to}` : ''} ▾
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {actionsFor === c.id && (
+                                        <tr><td colSpan={5} style={{ background: '#e8f5e9' }}>
+                                            <div className="d-flex flex-wrap align-items-center gap-2">
+                                                {c.payment_option === 'bank' && <>
+                                                    <span className="fw-semibold me-1">{tr('This deposited cheque was:', 'මෙම තැන්පත් කළ චෙක්පත:')}</span>
+                                                    <button type="button" className="btn btn-sm btn-success fw-bold"
+                                                        onClick={() => setStatus(c, { payment_option: 'credited' }, tr(`${c.customer_code} (${c.cheque_date}): Credited.`, `${c.customer_code} (${c.cheque_date}): බැර විය.`))}>
+                                                        ✓ {statusText('credited')}
+                                                    </button>
+                                                    <button type="button" className="btn btn-sm btn-danger fw-bold"
+                                                        onClick={() => setStatus(c, { payment_option: 'returned' }, tr(`${c.customer_code} (${c.cheque_date}): Returned.`, `${c.customer_code} (${c.cheque_date}): ආපසු පැමිණියා.`))}>
+                                                        ↩ {statusText('returned')}
+                                                    </button>
+                                                </>}
+                                                {['credited', 'returned'].includes(c.payment_option) && (
+                                                    <button type="button" className="btn btn-sm btn-outline-primary"
+                                                        onClick={() => setStatus(c, { payment_option: 'bank' }, tr(`${c.customer_code} (${c.cheque_date}): back to Deposited to bank.`, `${c.customer_code} (${c.cheque_date}): නැවත තැන්පත් කළ ලෙස.`))}>
+                                                        {tr('Undo: back to Deposited', 'අහෝසි කරන්න: නැවත තැන්පත් කළ ලෙස')}
+                                                    </button>
+                                                )}
+                                                <button type="button" className="btn btn-sm btn-outline-secondary"
+                                                    onClick={() => setStatus(c, { payment_option: null }, tr(`${c.customer_code} (${c.cheque_date}): moved back to Cheques.`, `${c.customer_code} (${c.cheque_date}): නැවත චෙක්පත් වෙත ගෙන යන ලදී.`))}>
+                                                    {tr('Move back to Cheques', 'නැවත චෙක්පත් වෙත')}
+                                                </button>
+                                                <button type="button" className="btn btn-sm btn-link" onClick={() => setActionsFor(null)}>{tr('Close', 'වසන්න')}</button>
+                                            </div>
+                                        </td></tr>
+                                    )}
+                                </React.Fragment>
+                            ))}
+                        </tbody>
+                    )}
                 </table>
             </div>
-            {cheques.length > 0 && (
-                <div className="small text-muted mt-2">{tr('Choose Cash or Bank and type the name in the table; they are saved straight away. Click a customer code to change or delete the cheque.', 'මුදල් හෝ බැංකුව තෝරා නම වගුවේ ටයිප් කරන්න; ඒවා වහාම සුරැකේ. චෙක්පත වෙනස් කිරීමට හෝ මැකීමට පාරිභෝගික කේතය ක්ලික් කරන්න.')}</div>
-            )}
+            <div className="small text-muted mt-2">
+                {page === 'pending'
+                    ? tr('Green: the cheque date is today or earlier. Choosing a status moves the cheque to the Cheque List.', 'කොළ: චෙක්පත් දිනය අද හෝ ඊට පෙර. තත්ත්වයක් තේරූ විට චෙක්පත ලැයිස්තුවට යයි.')
+                    : tr('Click a status to change it; a deposited cheque can be marked Credited or Returned.', 'තත්ත්වය වෙනස් කිරීමට එය ක්ලික් කරන්න; තැන්පත් කළ චෙක්පතක් බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කළ හැක.')}
+                {' '}{tr('Click a customer code to change or delete the cheque.', 'චෙක්පත වෙනස් කිරීමට හෝ මැකීමට පාරිභෝගික කේතය ක්ලික් කරන්න.')}
+            </div>
         </>
     );
 }
