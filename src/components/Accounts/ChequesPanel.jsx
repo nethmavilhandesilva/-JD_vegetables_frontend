@@ -29,6 +29,8 @@ const statusText = (status) => ({
     credited: tr('Credited', 'බැර විය'),
     returned: tr('Returned', 'ආපසු පැමිණියා'),
 }[status] || tr('Not chosen', 'තෝරා නැත'));
+// Cheque due (cheque date today or earlier): the words of the row in green, not the background
+const DUE_GREEN = '#157347';
 const statusBadge = { cash: 'bg-success', bank: 'bg-primary', given: 'bg-secondary', credited: 'bg-success', returned: 'bg-danger' };
 
 /** The status dropdown on the Cheques page. "Given to" first asks for the person's name. */
@@ -170,9 +172,9 @@ export default function ChequesPanel() {
             `${cheque.customer_code} (${cheque.cheque_date}): ${statusText(changes.payment_option)}. චෙක්පත් ලැයිස්තුවට ගෙන යන ලදී.`));
 
     const field = (key) => ({ value: form[key], required: true, onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })) });
-    const codeCell = (c) => (
+    const codeCell = (c, due = false) => (
         <td>
-            <button type="button" className="btn btn-link p-0 fw-bold" disabled={saving} onClick={() => edit(c)}
+            <button type="button" className="btn btn-link p-0 fw-bold" style={due ? { color: DUE_GREEN } : undefined} disabled={saving} onClick={() => edit(c)}
                 title={tr('Change or delete this cheque', 'මෙම චෙක්පත වෙනස් කරන්න හෝ මකන්න')}>{c.customer_code}</button>
         </td>
     );
@@ -252,8 +254,10 @@ export default function ChequesPanel() {
                             {(loading || pending.length === 0) && emptyRow(tr('No cheques waiting. Add one above.', 'බලාපොරොත්තුවෙන් චෙක්පත් නැත. ඉහළින් එකක් එක් කරන්න.'))}
                             {pending.map((c) => (
                                 // Green: the cheque date is today or earlier (can be cashed / deposited now)
-                                <tr key={c.id} className={editingId === c.id ? 'table-warning' : c.cheque_date <= due ? 'table-success' : ''}>
-                                    {codeCell(c)}
+                                <tr key={c.id} className={editingId === c.id ? 'table-warning' : ''}
+                                    // Bootstrap reads the cell text colour from this variable
+                                    style={c.cheque_date <= due ? { '--bs-table-color': DUE_GREEN } : undefined}>
+                                    {codeCell(c, c.cheque_date <= due)}
                                     <td className="text-nowrap">{c.received_date}</td>
                                     <td className="text-nowrap fw-semibold">{c.cheque_date}</td>
                                     <td className="text-end">{money(c.amount)}</td>
@@ -315,7 +319,7 @@ export default function ChequesPanel() {
             </div>
             <div className="small text-muted mt-2">
                 {page === 'pending'
-                    ? tr('Green: the cheque date is today or earlier. Choosing a status moves the cheque to the Cheque List.', 'කොළ: චෙක්පත් දිනය අද හෝ ඊට පෙර. තත්ත්වයක් තේරූ විට චෙක්පත ලැයිස්තුවට යයි.')
+                    ? tr('Green text: the cheque date is today or earlier. Choosing a status moves the cheque to the Cheque List.', 'කොළ අකුරු: චෙක්පත් දිනය අද හෝ ඊට පෙර. තත්ත්වයක් තේරූ විට චෙක්පත ලැයිස්තුවට යයි.')
                     : tr('Click a status to change it; a deposited cheque can be marked Credited or Returned.', 'තත්ත්වය වෙනස් කිරීමට එය ක්ලික් කරන්න; තැන්පත් කළ චෙක්පතක් බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කළ හැක.')}
                 {' '}{tr('Click a customer code to change or delete the cheque.', 'චෙක්පත වෙනස් කිරීමට හෝ මැකීමට පාරිභෝගික කේතය ක්ලික් කරන්න.')}
             </div>
