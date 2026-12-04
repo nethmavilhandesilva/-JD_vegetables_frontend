@@ -4,6 +4,10 @@ import api from '../../api';
 import { tr } from '../../i18n/language';
 import SupplierLineEditModal from '../Suppliers/SupplierLineEditModal';
 import ChequesPanel from './ChequesPanel';
+import PrintPreviewDialog from '../PrintPreviewDialog';
+import { A4BillHTML, ThermalBillHTML } from '../BillTemplates';
+import { combineCustomerBillLines } from '../../utils/combineCustomerBillLines';
+import { printHtml } from '../../utils/printHtml';
 import { billKuliya } from '../../utils/billDate';
 
 // Accounts (bottom navigation bar)
@@ -181,6 +185,26 @@ export default function AccountsModal({ isOpen, onClose }) {
                 || String(b.date || '').localeCompare(String(a.date || ''))
                 || (parseInt(a.billNo) || 0) - (parseInt(b.billNo) || 0));
     }, [customerDetail]);
+
+    // Clicking a bill number shows the bill as it prints (same lines, same A4 / thermal choice)
+    const [billView, setBillView] = useState(null); // { html, title, wide }
+    const openBill = (b) => {
+        const printMode = localStorage.getItem('printModeV2') || 'a4';
+        const args = {
+            salesData: combineCustomerBillLines(b.lines),
+            billNo: b.billNo || '—',
+            customerName: selectedCode,
+            mobile: '',
+            globalLoanAmount: 0,
+            paymentType: b.cashBill ? 'N' : 'Y',
+            printDate: b.date ? String(b.date).slice(0, 10) : null,
+        };
+        setBillView({
+            html: printMode === 'thermal' ? ThermalBillHTML(args) : A4BillHTML(args),
+            title: `${tr('Bill', 'බිල')} ${b.billNo || tr('(not printed yet)', '(තවම මුද්‍රණය කර නැත)')} — ${selectedCode}`,
+            wide: printMode !== 'thermal',
+        });
+    };
 
     const reloadCustomer = () => load(async () => setCustomerDetail((await api.get(`/accounts/customers/${encodeURIComponent(selectedCode)}`)).data));
     const availableCredit = num(customerDetail?.available_credit);
@@ -437,6 +461,11 @@ export default function AccountsModal({ isOpen, onClose }) {
             <style>{styles}</style>
             <SupplierLineEditModal record={editingLine} sameItemRecords={editingSiblings} onClose={() => setEditingLine(null)}
                 onSaved={() => load(async () => setSupplierDetail((await api.get(`/accounts/suppliers/${encodeURIComponent(selectedCode)}`)).data))} />
+            {billView && (
+                <PrintPreviewDialog html={billView.html} title={billView.title} wide={billView.wide}
+                    onPrint={() => { printHtml(billView.html); setBillView(null); }}
+                    onCancel={() => setBillView(null)} />
+            )}
             <div className="modal-dialog modal-xl modal-dialog-scrollable">
                 <div className="modal-content" style={{ background: '#f4f6f9' }}>
                     <div className="modal-header" style={{ background: '#1b5e20', color: '#fff' }}>
@@ -668,7 +697,12 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                     <tr style={b.fullyReceived ? { background: '#f0fdf4' } : undefined}>
                                                         <td className="text-nowrap">{b.date ? String(b.date).slice(0, 10) : '—'}</td>
                                                         <td>
-                                                            {b.billNo || <span className="text-muted">{tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}</span>}
+                                                            {b.lines.length > 0 ? (
+                                                                <button type="button" className="btn btn-link p-0 fw-semibold align-baseline" onClick={() => openBill(b)}
+                                                                    title={tr('Open this bill', 'මෙම බිල විවෘත කරන්න')}>
+                                                                    {b.billNo || tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}
+                                                                </button>
+                                                            ) : (b.billNo || <span className="text-muted">{tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}</span>)}
                                                             {b.cashBill && <span className="badge bg-success ms-2">{tr('Cash', 'මුදල්')}</span>}
                                                             {b.loan && <span className="badge bg-warning text-dark ms-2">{tr('Loan entry', 'ණය ඇතුළත් කිරීම')}</span>}
                                                             {b.pageBill && <span className="badge bg-info text-dark ms-2">{tr('Customer bill', 'පාරිභෝගික බිල')}{b.prepaid > 0 ? ` · ${tr('paid with bill', 'බිල සමඟ ගෙවූ')} ${money(b.prepaid)}` : ''}</span>}
