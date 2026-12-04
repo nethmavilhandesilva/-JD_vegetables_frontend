@@ -455,7 +455,7 @@ const SalesSummaryFooter = ({ sales, formatDecimal }) => {
             <div className="flex flex-row items-center whitespace-nowrap px-4 border-r border-gray-700 h-full ml-auto" style={{ transform: 'translateY(-72px)' }}>
                 <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '480px' }}>{tr('Payable:', 'ගෙවිය:')}</span>
                 <span className="font-bold text-sm text-yellow-400" style={{ marginLeft: '6px' }}>{formatDecimal(finalPayable)}</span>
-                <span className="text-gray-400 text-[10px]" style={{ marginLeft: '6px' }}>{tr('(Kuliya:', '(කුලිය:')} {formatDecimal(totals.totalKuliya)})</span>
+                <span className="text-gray-400 text-[10px]" style={{ marginLeft: '6px' }}>{tr('(Bag Cost:', '(මලු වියදම:')} {formatDecimal(totals.totalKuliya)})</span>
             </div>
         </div>
     );
@@ -816,6 +816,34 @@ const hasPending = (row) => !!row && (row._pending || (row.group_members || []).
 const DECIMAL_FORMAT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimalShared = (value) => DECIMAL_FORMAT.format(Number(value || 0));
 const NO_ROWS = []; // stable empty list while a query has no data yet
+
+/** Pack weights table: the customer code of one entry, changed in place (saved on Enter / leaving the box). */
+function PackCustomerCell({ sale, disabled, onSave, style }) {
+    const [code, setCode] = useState(sale.customer_code || '');
+    const [saving, setSaving] = useState(false);
+    useEffect(() => { setCode(sale.customer_code || ''); }, [sale.customer_code]);
+    const save = async () => {
+        const next = code.trim().toUpperCase();
+        if (!next || next === String(sale.customer_code || '').toUpperCase()) { setCode(sale.customer_code || ''); return; }
+        setSaving(true);
+        try { if (!(await onSave(sale, next))) setCode(sale.customer_code || ''); } finally { setSaving(false); }
+    };
+    return (
+        <td style={style}>
+            <input value={code} disabled={disabled || saving} maxLength={50} aria-label={tr('Customer code of this entry', 'මෙම ඇතුළත් කිරීමේ පාරිභෝගික කේතය')}
+                title={tr('Change the customer of this entry (Enter to save)', 'මෙම ඇතුළත් කිරීමේ පාරිභෝගිකයා වෙනස් කරන්න (Enter)')}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onClick={(e) => e.stopPropagation()}
+                onBlur={save}
+                onKeyDown={(e) => {
+                    e.stopPropagation(); // the billing screen's own Enter / F-key handling must not run here
+                    if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+                    if (e.key === 'Escape') { setCode(sale.customer_code || ''); }
+                }}
+                style={{ width: '70px', background: saving ? '#374151' : '#111827', color: '#fff', border: '1px solid #4b5563', borderRadius: '4px', padding: '0 4px', fontWeight: 'bold', textTransform: 'uppercase' }} />
+        </td>
+    );
+}
 const initialFormData = { customer_code: "", customer_name: "", supplier_code: "", code: "", item_code: "", item_name: "", weight: "", price_per_kg: "", pack_due: "", total: "", packs: "", given_amount: "", pack_cost: "", telephone_no: "", kuliya: "", };
 const fieldOrder = ["telephone_no", "supplier_code", "customer_code_input", "customer_code_select", "item_code_select", "weight", "price_per_kg_grid_item", "packs", "kuliya"];
 const skipMap = { telephone_no: "supplier_code", supplier_code: "customer_code_input", customer_code_input: "item_code_select", customer_code_select: "item_code_select", given_amount: "customer_code_input", item_code_select: "weight", price_per_kg: "packs", price_per_kg_grid_item: "packs", packs: "kuliya", kuliya: null };
@@ -1790,8 +1818,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         setFormData(prev => ({ ...prev, customer_code: short || "", customer_name: customer?.name || "", given_amount: existingGivenAmount }));
         fetchLoanAmount(short);
         updateState({ isManualClear: false });
-        refs.price_per_kg.current?.focus();
-        refs.price_per_kg.current?.select();
+        refs.item_code_select.current?.focus(); // next: the item
     };
     //function to display customer image
     const handleImageClick = (entityType) => {
@@ -2041,6 +2068,22 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             ...(clearBillNo && { currentBillNo: null })
         });
     };
+    // Pack weights: move one entry to another customer (same endpoint as the bulk customer change)
+    const changeEntryCustomer = async (sale, customerCode) => {
+        if (historyDateRef.current) {
+            alert(tr('The customer of an earlier day\'s entry cannot be changed here.', 'පෙර දිනයක ඇතුළත් කිරීමක පාරිභෝගිකයා මෙහි වෙනස් කළ නොහැක.'));
+            return false;
+        }
+        try {
+            await api.put(routes.bulkUpdateCustomer, { transaction_ids: [sale.id], customer_code: customerCode });
+            await fetchSalesOnly({ force: true });
+            return true;
+        } catch (error) {
+            updateState({ errors: { form: error.response?.data?.message || error.message } });
+            return false;
+        }
+    };
+
     const handleDeleteRecord = async (saleId, groupIds = null) => {
         const ids = groupIds && groupIds.length > 0 ? groupIds : [saleId];
         if (ids.some(isTempId)) return; // still saving
@@ -3085,25 +3128,12 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
 
                                     <div className="flex items-end gap-3 w-full" style={{ marginTop: '-160px' }}>
                                         <div className="flex flex-col gap-2 w-full">
-                                            <div className="flex-1 min-w-0" style={{ position: 'relative', top: '-50px' }}>
-                                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                    <input id="telephone_no" ref={refs.telephone_no} name="telephone_no" value={formData.telephone_no || ""} onChange={(e) => handleInputChange("telephone_no", e.target.value)} onKeyDown={(e) => handleKeyDown(e, "telephone_no")} type="tel" maxLength="10" pattern="\d*" placeholder={tr('Phone number (10 digits)', 'දුරකථන අංකය (10 ඉලක්කම්)')} disabled={!!selectedPrintedCustomer} className="px-2 py-1 font-bold text-sm w-full border rounded text-black placeholder-gray-500" style={{ backgroundColor: selectedPrintedCustomer ? '#4a5568' : '#f6f6ff', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box', cursor: selectedPrintedCustomer ? 'not-allowed' : 'text', opacity: selectedPrintedCustomer ? 0.7 : 1, flex: 1 }} />
-                                                    {state.showSavePhoneButton && (
-                                                        <button onClick={savePhoneNumber} style={{ backgroundColor: '#4CAF50', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem', whiteSpace: 'nowrap', height: '36px' }}>
-                                                            Save
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
                                             <div className="flex-1 min-w-0" style={{ marginTop: '-40px' }}>
                                                 <input id="supplier_code" ref={refs.supplier_code} name="supplier_code" value={formData.supplier_code} onChange={(e) => handleInputChange("supplier_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "supplier_code")} type="text" title={tr("Supplier code", "සැපයුම්කරු කේතය")} placeholder={tr('Supplier', 'සැපයුම්කරු')} className="px-2 py-1 uppercase font-bold text-sm border rounded bg-white text-black placeholder-gray-500" style={{ width: 'min(200px, calc(100% - 108px))', backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
                                             </div>
                                         </div>
                                         <div style={{ flex: '0 0 150px', minWidth: '120px', marginLeft: '-100px' }}>
                                             <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr('Select customer', 'පාරිභෝගිකයා තෝරන්න')} isClearable isSearchable styles={{ control: b => ({ ...b, minHeight: "36px", height: "36px", fontSize: "25px", backgroundColor: "white", borderColor: "#4a5568", borderRadius: "0.5rem" }), valueContainer: b => ({ ...b, padding: "0 6px", height: "36px" }), placeholder: b => ({ ...b, fontSize: "12px", color: "#a0aec0" }), input: b => ({ ...b, fontSize: "12px", color: "black", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "black", fontSize: "12px", fontWeight: "bold" }), option: (b, s) => ({ ...b, color: "black", fontWeight: "bold", fontSize: "12px", backgroundColor: s.isFocused ? "#e5e7eb" : "white", cursor: "pointer" }) }} />
-                                        </div>
-                                        <div style={{ flex: '0 0 60px', minWidth: '120px' }}>
-                                            <input id="price_per_kg" ref={refs.price_per_kg} name="price_per_kg" type="text" value={formData.price_per_kg} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && handleInputChange('price_per_kg', e.target.value)} onKeyDown={(e) => handleKeyDown(e, "price_per_kg")} placeholder={tr('Bulk price', 'එකවර මිල')} className="px-2 py-1 uppercase font-bold text-sm w-full border rounded bg-white text-black placeholder-gray-500" style={{ backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="rounded-lg border relative bg-white flex items-center justify-start pl-2 pt-2.5" style={{ flex: "0 0 100px", marginLeft: "5px", height: "36px" }}>
@@ -3393,9 +3423,9 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                         {lines.map(({ row, packs }, i) => (
                                                             <table key={i} style={{ borderCollapse: 'collapse', minWidth: '220px' }}>
                                                                 <thead>
-                                                                    <tr><th colSpan={5} style={{ ...cell, textAlign: 'left', color: '#facc15' }}>{row.item_name} @ {formatDecimal(packs[0]?.price_per_kg)}</th></tr>
+                                                                    <tr><th colSpan={6} style={{ ...cell, textAlign: 'left', color: '#facc15' }}>{row.item_name} @ {formatDecimal(packs[0]?.price_per_kg)}</th></tr>
                                                                     <tr style={{ color: '#9ca3af' }}>
-                                                                        <th style={cell}>{tr('Pack', 'මල්ල')}</th><th style={cell}>{tr('Kg', 'කිලෝ')}</th>
+                                                                        <th style={cell}>{tr('Pack', 'මල්ල')}</th><th style={cell}>{tr('Customer', 'පාරිභෝගික')}</th><th style={cell}>{tr('Kg', 'කිලෝ')}</th>
                                                                         <th style={cell}>{tr('Price', 'මිල')}</th><th style={cell}>{tr('Amount', 'මුදල')}</th>
                                                                         <th style={cell}></th>
                                                                     </tr>
@@ -3404,6 +3434,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                                     {packs.map((p, n) => (
                                                                         <tr key={p.id ?? n}>
                                                                             <td style={{ ...cell, textAlign: 'center' }}>{n + 1}</td>
+                                                                            <PackCustomerCell sale={p} disabled={isTempId(p.id)} onSave={changeEntryCustomer} style={{ ...cell, padding: '1px 4px' }} />
                                                                             <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal(enteredWeight(p))}</td>
                                                                             <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal(p.price_per_kg)}</td>
                                                                             <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal((parseFloat(p.weight) || 0) * (parseFloat(p.price_per_kg) || 0))}</td>
@@ -3416,6 +3447,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                                     ))}
                                                                     <tr style={{ fontWeight: 'bold' }}>
                                                                         <td style={cell}>{packs.length}</td>
+                                                                        <td style={cell}></td>
                                                                         <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal(packs.reduce((t, p) => t + enteredWeight(p), 0))}</td>
                                                                         <td style={cell}></td>
                                                                         <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal(packs.reduce((t, p) => t + (parseFloat(p.weight) || 0) * (parseFloat(p.price_per_kg) || 0), 0))}</td>
@@ -3441,7 +3473,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                         <div className="flex items-center justify-between mb-4" style={{ marginTop: "35px" }}>
                                             {displayedSales.length > 0 && (
                                                 <div className="text-2xl font-bold" style={{ color: 'red' }}>
-                                                    {tr('(Sales:', '(විකුණුම්:')} Rs. {formatDecimal(salesTotal)} + {tr('Bag Value:', 'මල්ලක අගය:')} Rs. {formatDecimal(packCostTotal)} + {tr('Kuliya:', 'කුලිය:')} Rs. {formatDecimal(kuliyaTotal)} )
+                                                    {tr('(Sales:', '(විකුණුම්:')} Rs. {formatDecimal(salesTotal)} + {tr('Bag Value:', 'මල්ලක අගය:')} Rs. {formatDecimal(packCostTotal)} + {tr('Bag Cost:', 'මලු වියදම:')} Rs. {formatDecimal(kuliyaTotal)} )
                                                 </div>
                                             )}
                                         </div>

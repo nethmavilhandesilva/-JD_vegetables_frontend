@@ -212,7 +212,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                                         <li><hr className="dropdown-divider" /></li>
                                         <li>
                                             <button type="button" className="dropdown-item text-success" onClick={openTodaysKuliyaModal}>
-                                                <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> {tr("Today's Kuliya", 'අද කුලිය')}
+                                                <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> {tr("Today's Bag Cost", 'අද මලු වියදම')}
                                             </button>
                                         </li>
                                         <li><hr className="dropdown-divider" /></li>
