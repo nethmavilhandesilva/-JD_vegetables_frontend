@@ -196,8 +196,9 @@ export default function AccountsModal({ isOpen, onClose }) {
         const credit = Math.min(availableCredit, balance);
         setSettleForm({
             key: b.settleKey, billNo: b.billNo, date: String(b.date || '').slice(0, 10), total: b.total, balance,
-            // The customer's received amount is used first; the rest is typed as received now
-            useCredit: credit > 0, amount: String(Math.round((balance - credit) * 100) / 100),
+            // With a received amount: the typed amount is taken from it (prefilled with what can be
+            // taken); without one, the typed amount is new cash
+            useCredit: credit > 0, amount: String(Math.round((credit > 0 ? credit : balance) * 100) / 100),
             received_date: new Date().toISOString().slice(0, 10), note: '', askPartial: false,
         });
     };
@@ -273,15 +274,24 @@ export default function AccountsModal({ isOpen, onClose }) {
         }
     };
 
-    const settleCreditUsed = settleForm?.useCredit ? Math.min(availableCredit, settleForm.balance) : 0;
+    // The typed amount: taken from the customer's received amount (not used yet) while the box is
+    // ticked; only the part above that received amount is new cash
+    const settleTyped = settleForm ? Math.max(0, Number(settleForm.amount) || 0) : 0;
+    const settleCreditUsed = settleForm?.useCredit ? Math.round(Math.min(availableCredit, settleTyped) * 100) / 100 : 0;
+    const settleCash = Math.round((settleTyped - settleCreditUsed) * 100) / 100;
 
     // Full amount = bill settled. Less than the balance = ask: fully settle with it, or partial payment.
     const saveSettlement = async (e, mode = null) => {
         e?.preventDefault();
         if (!settleForm || savingSettle) return;
-        const amount = settleForm.amount === '' ? 0 : Number(settleForm.amount);
-        if (!Number.isFinite(amount) || amount < 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
-        const paying = amount + settleCreditUsed;
+        const typed = settleForm.amount === '' ? 0 : Number(settleForm.amount);
+        if (!Number.isFinite(typed) || typed < 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
+        if (typed > settleForm.balance + 0.009) {
+            setSettleMsg({ type: 'error', text: tr(`The bill balance is only Rs. ${money(settleForm.balance)}.`, `බිල් ශේෂය රු. ${money(settleForm.balance)} පමණි.`) });
+            return;
+        }
+        const amount = settleCash; // new cash: only the part above the received amount
+        const paying = typed;
         if (paying <= 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
         const isFull = paying >= settleForm.balance - 0.009;
         if (!isFull && !mode) { setSettleForm(f => ({ ...f, askPartial: true })); return; }
@@ -695,10 +705,11 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                                                 <input type="checkbox" className="form-check-input me-1" checked={settleForm.useCredit}
                                                                                     onChange={e => {
                                                                                         const use = e.target.checked;
-                                                                                        const credit = use ? Math.min(availableCredit, settleForm.balance) : 0;
-                                                                                        setSettleForm(f => ({ ...f, useCredit: use, askPartial: false, amount: String(Math.round((f.balance - credit) * 100) / 100) }));
+                                                                                        // Ticked: prefill what can be taken from the received amount; unticked: the balance as new cash
+                                                                                        const fill = use ? Math.min(availableCredit, settleForm.balance) : settleForm.balance;
+                                                                                        setSettleForm(f => ({ ...f, useCredit: use, askPartial: false, amount: String(Math.round(fill * 100) / 100) }));
                                                                                     }} />
-                                                                                {tr('Deduct the received amount', 'ලැබුණු මුදල අඩු කරන්න')}: <b className="text-success">Rs. {money(Math.min(availableCredit, settleForm.balance))}</b>
+                                                                                {tr('Take it from the received amount', 'ලැබුණු මුදලෙන් අඩු කරන්න')} (<b className="text-success">Rs. {money(availableCredit)}</b>)
                                                                             </label>
                                                                         )}
                                                                     </div>
@@ -707,9 +718,18 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                                         <input type="date" className="form-control form-control-sm" required value={settleForm.received_date} onChange={e => setSettleForm(f => ({ ...f, received_date: e.target.value }))} />
                                                                     </div>
                                                                     <div>
-                                                                        <label className="small fw-bold d-block">{settleCreditUsed > 0 ? tr('Amount received now', 'දැන් ලැබුණු මුදල') : tr('Amount received', 'ලැබුණු මුදල')}</label>
+                                                                        <label className="small fw-bold d-block">{settleForm.useCredit ? tr('Amount (from received amount)', 'මුදල (ලැබුණු මුදලෙන්)') : tr('Amount received', 'ලැබුණු මුදල')}</label>
                                                                         <input type="number" step="any" min="0" className="form-control form-control-sm" autoFocus value={settleForm.amount} onChange={e => setSettleForm(f => ({ ...f, amount: e.target.value, askPartial: false }))} />
                                                                     </div>
+                                                                    {settleForm.useCredit && (
+                                                                        // Live: what is taken from the received amount, any new cash, and what is left
+                                                                        <div className="small align-self-center" aria-live="polite">
+                                                                            {tr('From received', 'ලැබුණු මුදලෙන්')}: <b className="text-success">Rs. {money(settleCreditUsed)}</b>
+                                                                            {settleCash > 0 && <> · {tr('New cash', 'නව මුදල්')}: <b>Rs. {money(settleCash)}</b></>}
+                                                                            <br />{tr('Received amount left', 'ඉතිරි ලැබුණු මුදල')}: <b>Rs. {money(Math.max(0, availableCredit - settleCreditUsed))}</b>
+                                                                            {' · '}{tr('Bill balance left', 'ඉතිරි බිල් ශේෂය')}: <b className="text-danger">Rs. {money(Math.max(0, settleForm.balance - settleTyped))}</b>
+                                                                        </div>
+                                                                    )}
                                                                     <div style={{ flex: '1 1 160px' }}>
                                                                         <label className="small fw-bold d-block">{tr('Note', 'සටහන')}</label>
                                                                         <input className="form-control form-control-sm" value={settleForm.note} onChange={e => setSettleForm(f => ({ ...f, note: e.target.value }))} placeholder={tr('Optional (cash / cheque no)', 'විකල්ප (මුදල් / චෙක් අංකය)')} />
@@ -719,8 +739,8 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                                     {settleForm.askPartial && (
                                                                         <div className="w-100 p-2 rounded border border-warning" style={{ background: '#fffbeb' }}>
                                                                             <div className="fw-bold mb-2">
-                                                                                {tr(`Rs. ${money((Number(settleForm.amount) || 0) + settleCreditUsed)} is less than the bill balance Rs. ${money(settleForm.balance)}. Do you want to fully settle this bill with this amount, or settle it partially?`,
-                                                                                    `රු. ${money((Number(settleForm.amount) || 0) + settleCreditUsed)} බිල් ශේෂය රු. ${money(settleForm.balance)} ට වඩා අඩුයි. මෙම මුදලින් බිල්පත සම්පූර්ණයෙන් පියවන්නද, නැතහොත් කොටසක් පියවන්නද?`)}
+                                                                                {tr(`Rs. ${money(settleTyped)} is less than the bill balance Rs. ${money(settleForm.balance)}. Do you want to fully settle this bill with this amount, or settle it partially?`,
+                                                                                    `රු. ${money(settleTyped)} බිල් ශේෂය රු. ${money(settleForm.balance)} ට වඩා අඩුයි. මෙම මුදලින් බිල්පත සම්පූර්ණයෙන් පියවන්නද, නැතහොත් කොටසක් පියවන්නද?`)}
                                                                             </div>
                                                                             <div className="d-flex flex-wrap gap-2">
                                                                                 <button type="button" className="btn btn-sm btn-success fw-bold" disabled={savingSettle} onClick={(e) => saveSettlement(e, 'full')}>
