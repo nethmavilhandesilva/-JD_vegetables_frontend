@@ -547,6 +547,18 @@ const SupplierReport = () => {
     // clicked bill (or an in-flight auto-refresh) can't overwrite the details panel.
     const activeBillKeyRef = useRef(null);
 
+    // ---- Date filter: an earlier day's supplier bills (sales_histories), same as Sales Entry.
+    // Kept in the address (?date=) so it stays after the page reloads following a print.
+    const initialDate = (() => {
+        const d = new URLSearchParams(window.location.search).get('date') || '';
+        return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+    })();
+    const [historyDate, setHistoryDate] = useState(initialDate);
+    const historyDateRef = useRef(initialDate);
+    // Query params / body field for every bill request while a date is chosen
+    const dayParams = () => (historyDateRef.current ? { params: { date: historyDateRef.current } } : undefined);
+    const dayBody = () => (historyDateRef.current ? { date: historyDateRef.current } : {});
+
     // --- Function to fetch the summary data ---
     const fetchSummary = useCallback(async (isAutoRefresh = false) => {
         // Don't fetch if we're in the middle of printing or updating
@@ -565,7 +577,7 @@ const SupplierReport = () => {
         setCurrentView('summary');
         console.log("➡️ Attempting to fetch supplier summary data from backend...");
         try {
-            const response = await api.get('/suppliers/bill-status-summary');
+            const response = await api.get('/suppliers/bill-status-summary', dayParams());
 
             if (response.data) {
                 console.log("✅ Summary data received.");
@@ -641,10 +653,10 @@ const SupplierReport = () => {
         const requestKey = activeBillKeyRef.current;
         try {
             if (isUnprintedBill) {
-                const response = await api.get(`/suppliers/${selectedSupplier}/unprinted-details`);
+                const response = await api.get(`/suppliers/${selectedSupplier}/unprinted-details`, dayParams());
                 if (activeBillKeyRef.current === requestKey) setSupplierDetails(response.data);
             } else if (selectedBillNo) {
-                const response = await api.get(`/suppliers/bill/${selectedBillNo}/details`);
+                const response = await api.get(`/suppliers/bill/${selectedBillNo}/details`, dayParams());
                 if (activeBillKeyRef.current === requestKey) setSupplierDetails(response.data);
             }
         } catch (error) {
@@ -874,7 +886,7 @@ const SupplierReport = () => {
             ? `/suppliers/${supplierCode}/unprinted-details`
             : `/suppliers/bill/${billNo}/details`;
 
-        const detailsPromise = api.get(detailsUrl)
+        const detailsPromise = api.get(detailsUrl, dayParams())
             .then(res => {
                 if (isStale()) return;
                 setSupplierDetails(Array.isArray(res.data) ? res.data : (res.data?.data || []));
@@ -929,6 +941,18 @@ const SupplierReport = () => {
     const handleUnprintedBillClick = (supplierCode, billNo) => loadBill(supplierCode, billNo, true);
 
     // --- Function to reset details ---
+    // Pick a date (empty = back to today's bills): the lists are read again for that day
+    const changeHistoryDate = (date) => {
+        historyDateRef.current = date;
+        setHistoryDate(date);
+        const url = new URL(window.location.href);
+        if (date) url.searchParams.set('date', date); else url.searchParams.delete('date');
+        window.history.replaceState(null, '', url);
+        setSelectedTransactionIds([]);
+        setSelectionCriteria(null);
+        resetDetails();
+    };
+
     const resetDetails = () => {
         activeBillKeyRef.current = null;
         setSelectedSupplier(null);
@@ -1140,6 +1164,15 @@ const SupplierReport = () => {
             return;
         }
 
+        // Earlier day: only today's records can get a new supplier / customer code here
+        if (historyDateRef.current && (finalSupplierCode || finalCustomerCode)) {
+            alert(tr(
+                `You are viewing ${historyDateRef.current}. Supplier and customer codes can only be changed on today's records; supplier weight and price can be changed.`,
+                `ඔබ ${historyDateRef.current} බලමින් සිටී. සැපයුම්කරු / පාරිභෝගික කේත වෙනස් කළ හැක්කේ අද වාර්තා වල පමණි; සැපයුම්කරු බර සහ මිල වෙනස් කළ හැක.`
+            ));
+            return;
+        }
+
         // Pause auto-refresh during update
         isPrintingOrUpdatingRef.current = true;
 
@@ -1159,7 +1192,10 @@ const SupplierReport = () => {
 
             // 2. Supplier weight / price (server recalculates SupplierTotal, profit and commission)
             if (response.status === 200 && supplierValueUpdates.length > 0) {
-                response = await api.put(`/sales/supplier-values`, { updates: supplierValueUpdates });
+                response = historyDateRef.current
+                    // Earlier day: the same calculation, on sales_histories (Accounts endpoint)
+                    ? await api.put('/accounts/supplier-lines', { updates: supplierValueUpdates.map(u => ({ ...u, source: 'history' })) })
+                    : await api.put(`/sales/supplier-values`, { updates: supplierValueUpdates });
             }
 
             if (response.status === 200) {
@@ -1422,7 +1458,8 @@ const SupplierReport = () => {
                     telephone_no: job.phoneNo,
                     advance_amount: job.advanceAmount,
                     hire_amount: job.hireAmount,
-                    supplier_code: job.supplierCode
+                    supplier_code: job.supplierCode,
+                    ...dayBody(), // earlier day: the records are in sales history
                 });
                 finalBillNo = response.data.new_bill_no;
             } catch (err) {
@@ -1445,7 +1482,8 @@ const SupplierReport = () => {
                     transaction_ids: job.transactionIds,
                     advance_amount: job.advanceAmount,
                     hire_amount: job.hireAmount,
-                    is_reprint: true
+                    is_reprint: true,
+                    ...dayBody(),
                 });
             } catch (err) {
                 console.error('SMS Resend Error:', err);
@@ -2052,6 +2090,24 @@ const SupplierReport = () => {
                         animation: isRefreshing ? 'pulse 1s infinite' : 'none'
                     }}>
                         🔄 {isRefreshing ? 'Refreshing...' : 'Auto-refresh (3s)'}
+                    </div>
+
+                    {/* Date filter: an earlier day's supplier bills (sales history) */}
+                    <div style={{ display: 'flex', alignItems: 'center', backgroundColor: historyDate ? '#f59e0b' : '#495057', padding: '5px 10px', borderRadius: '5px', gap: '8px' }}>
+                        <label htmlFor="supplier-bills-date" style={{ color: historyDate ? '#111' : 'white', fontSize: '0.9rem', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                            {historyDate ? tr('Bills of', 'බිල්පත්') : tr('Date', 'දිනය')}:
+                        </label>
+                        <input id="supplier-bills-date" type="date" value={historyDate}
+                            max={new Date(Date.now() - 86400000).toISOString().slice(0, 10)}
+                            onChange={(e) => changeHistoryDate(e.target.value)}
+                            title={tr("Show the supplier bills of an earlier day (sales history)", 'පෙර දිනයක සැපයුම්කරු බිල්පත් පෙන්වන්න (විකුණුම් ඉතිහාසය)')}
+                            style={{ padding: '4px 6px', borderRadius: '4px', border: 'none', fontWeight: 'bold', backgroundColor: historyDate ? '#fef3c7' : 'white', color: 'black' }} />
+                        {historyDate && (
+                            <button type="button" onClick={() => changeHistoryDate('')}
+                                style={{ padding: '4px 10px', borderRadius: '4px', border: 'none', backgroundColor: '#111', color: '#fef3c7', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                ✕ {tr('Today', 'අද')}
+                            </button>
+                        )}
                     </div>
 
                     {/* 🚀 NEW: Print Format Selector */}
