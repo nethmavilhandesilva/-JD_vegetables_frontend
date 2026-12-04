@@ -72,7 +72,7 @@ export default function SupplierProfitReport() {
     }, [profitSearchTerm, profitReport]);
 
     // Styles
-    const tableHeaderStyle = { background: "#004d00", color: "#fff", padding: "10px", textAlign: "left" };
+    const tableHeaderStyle = { background: "var(--jd-bar)", color: "#fff", padding: "10px", textAlign: "left" };
 
     return (
         <div style={{ display: "flex" }}>
@@ -86,7 +86,7 @@ export default function SupplierProfitReport() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    background: "linear-gradient(90deg, #004d00, #007700)",
+                    background: "linear-gradient(90deg, #0a2742, #12528a)",
                     color: "white",
                     padding: "15px 20px",
                     borderRadius: "8px",
@@ -155,7 +155,7 @@ export default function SupplierProfitReport() {
                             ))}
                         </tbody>
                         <tfoot>
-                            <tr style={{ background: "#004d00", color: "#fff", fontWeight: "bold" }}>
+                            <tr style={{ background: "var(--jd-bar)", color: "#fff", fontWeight: "bold" }}>
                                 <td style={{ padding: "12px 10px" }}>{tr('Total', 'මුළු එකතුව (Total)')}</td>
                                 <td style={{ padding: "12px 10px" }}>
                                     Rs. {filteredProfitReport.reduce((sum, item) => sum + item.total_profit, 0).toFixed(2)}

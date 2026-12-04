@@ -49,7 +49,7 @@
         height: calc(100vh - 80px) !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
-        background-color: #1ec139ff !important;
+        background-color: var(--jd-panel) !important;
         border-radius: 8px !important;
     }
     
@@ -82,8 +82,8 @@
     }
     
     /* Sidebar headers */
-    .left-sidebar [style*="background-color: #006400"],
-    .right-sidebar [style*="background-color: #006400"] {
+    .left-sidebar [style*="background-color: var(--jd-panel-head)"],
+    .right-sidebar [style*="background-color: var(--jd-panel-head)"] {
         padding: 4px 2px !important;
     }
     

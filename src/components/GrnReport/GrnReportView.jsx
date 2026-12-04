@@ -31,7 +31,7 @@ const GrnReportView = ({ reportData, onClose }) => {
                   padding-bottom: 8px;
               }
               .grn-card {
-                  background: linear-gradient(135deg, #004d26, #006400);
+                  background: linear-gradient(135deg, #0a2742, #12528a);
                   color: white;
                   padding: 15px;
                   margin-bottom: 20px;
@@ -271,7 +271,7 @@ const GrnReportView = ({ reportData, onClose }) => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', padding: '20px', backgroundColor: '#99ff99' }}>
+    <div style={{ minHeight: '100vh', padding: '20px', background: 'var(--jd-page-bg)' }}>
       {/* Export Buttons */}
       <div className="d-flex justify-content-between mb-3 flex-wrap gap-2">
         <div>
@@ -293,7 +293,7 @@ const GrnReportView = ({ reportData, onClose }) => {
       <div id="print-area">
         {Object.entries(groupedData).map(([code, data]) => (
           <div key={code} className="card" style={{
-            background: 'linear-gradient(135deg, #004d26, #006400)',
+            background: 'linear-gradient(135deg, #0a2742, #12528a)',
             color: 'white',
             padding: '20px',
             marginBottom: '20px',

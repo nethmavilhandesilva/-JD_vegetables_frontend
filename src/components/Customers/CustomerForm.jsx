@@ -169,7 +169,7 @@ export default function CustomerForm({ customer, onSubmit, onCancel }) {
   return (
     <div
       style={{
-        backgroundColor: "#99ff99",
+        background: "var(--jd-page-bg)",
         padding: "20px",
         display: "flex",
         justifyContent: "center",
@@ -177,7 +177,7 @@ export default function CustomerForm({ customer, onSubmit, onCancel }) {
     >
       <div
         style={{
-          backgroundColor: "#006400",
+          backgroundColor: "var(--jd-panel-head)",
           borderRadius: "16px",
           padding: "40px",
           width: "100%",

@@ -66,9 +66,9 @@ const CommissionPage = () => {
     };
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#99ff99' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--jd-page-bg)' }}>
             {/* Sidebar */}
-            <div style={{ width: '260px', backgroundColor: '#004d00', color: 'white', padding: '20px', position: 'fixed', height: '100vh' }}>
+            <div style={{ width: '260px', backgroundColor: 'var(--jd-bar)', color: 'white', padding: '20px', position: 'fixed', height: '100vh' }}>
                 <Link className="text-white text-decoration-none d-flex align-items-center mb-4" to="/"><i className="material-icons me-2">warehouse</i>{tr('Home', 'මුල් පිටුව')}</Link>
                 <ul className="list-unstyled">
                     <li className="mb-2"><Link to="/customers" className="nav-link text-white p-2 text-decoration-none"><i className="material-icons me-2">people</i>{tr('Customers', 'ගනුදෙනුකරුවන්')}</Link></li>
@@ -82,7 +82,7 @@ const CommissionPage = () => {
             {/* Main Content */}
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px' }}>
                 <div style={{ backgroundColor: '#fff', padding: '30px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
-                    <h1 style={{ color: '#004d00' }}>{tr('💲 Commission Management Dashboard', '💲කමිෂන් කළමනාකරණ මූල පුවරුව')}</h1>
+                    <h1 style={{ color: '#0a2742' }}>{tr('💲 Commission Management Dashboard', '💲කමිෂන් කළමනාකරණ මූල පුවරුව')}</h1>
 
                     <div id="commission-form-section" style={{ border: '2px solid #004d00', padding: '25px', borderRadius: '10px', margin: '20px 0', backgroundColor: '#f9f9f9' }}>
                         {!loadingSuppliers && (
@@ -99,8 +99,8 @@ const CommissionPage = () => {
                     <div className="table-responsive">
                         <style>{`.white-th th { color: white !important; }`}</style>
                         <table className="table table-bordered table-hover align-middle">
-                            <thead style={{ backgroundColor: '#004d00' }}>
-                                <tr className="text-center white-th" style={{ backgroundColor: '#004d00' }}>
+                            <thead style={{ backgroundColor: 'var(--jd-bar)' }}>
+                                <tr className="text-center white-th" style={{ backgroundColor: 'var(--jd-bar)' }}>
                                     <th>{tr('No', 'අංකය')}</th>
                                     <th>{tr('Item', 'භාණ්ඩය')}</th>
                                     <th>{tr('Supplier', 'සැපයුම්කරු')}</th>

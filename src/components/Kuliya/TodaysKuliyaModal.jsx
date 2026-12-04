@@ -142,7 +142,7 @@ const TodaysKuliyaModal = ({ isOpen, onClose }) => {
         <div className="modal show d-block" tabIndex="-1" role="dialog" aria-modal="true" aria-labelledby="bag-cost-title" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1050 }}>
             <div className="modal-dialog modal-dialog-scrollable" role="document" style={{ marginTop: '70px', maxWidth: '560px' }}>
                 <div className="modal-content">
-                    <div className="modal-header" style={{ backgroundColor: '#004d00', color: 'white', padding: '15px' }}>
+                    <div className="modal-header" style={{ backgroundColor: 'var(--jd-bar)', color: 'white', padding: '15px' }}>
                         <h5 className="modal-title" id="bag-cost-title" style={{ fontWeight: 'bold' }}>
                             <i className="material-icons align-middle me-2" style={{ fontSize: '24px' }}>account_balance_wallet</i>
                             {tr("Today's Bag Cost", 'අද දින මලු වියදම')}

@@ -739,8 +739,8 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
         const isPrinted = type === 'printed';
         const list = filterSide(isPrinted ? printedBills : heldBills, sideSearch[type]);
         return (
-            <div className="nsb-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', border: '1px solid #000', boxShadow: '0 10px 15px rgba(0,0,0,.2)' }}>
-                <div style={{ backgroundColor: '#006400', padding: 4, borderTopLeftRadius: '0.75rem', borderTopRightRadius: '0.75rem', position: 'sticky', top: 0, zIndex: 1 }}>
+            <div className="nsb-sidebar" style={{ backgroundColor: 'var(--jd-panel)', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', border: '1px solid #000', boxShadow: '0 10px 15px rgba(0,0,0,.2)' }}>
+                <div style={{ backgroundColor: 'var(--jd-panel-head)', padding: 4, borderTopLeftRadius: '0.75rem', borderTopRightRadius: '0.75rem', position: 'sticky', top: 0, zIndex: 1 }}>
                     <h2 style={{ fontSize: 14, fontWeight: 'bold', color: 'white', textAlign: 'center', margin: '2px 0 4px' }}>
                         {isPrinted ? tr('Printed', 'මුද්‍රණය කළ') : tr('Unprinted', 'මුද්‍රණය නොකළ')}
                         <span style={{ marginLeft: 6, background: '#000', borderRadius: 8, padding: '0 6px', fontSize: 11 }}>{list.length}</span>
@@ -768,7 +768,7 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
                 </div>
                 <div style={{ padding: '4px' }}>
                     {list.length === 0 ? (
-                        <p style={{ color: '#374151', textAlign: 'center', fontSize: 12, padding: 8, margin: 0 }}>{tr('No records.', 'වාර්තා නොමැත.')}</p>
+                        <p style={{ color: '#dbeafe', textAlign: 'center', fontSize: 12, padding: 8, margin: 0 }}>{tr('No records.', 'වාර්තා නොමැත.')}</p>
                     ) : list.map((b) => {
                         const selected = editingBill?.id === b.id;
                         const text = isPrinted ? `${b.supplier_code}-${b.bill_no}` : `${b.supplier_code} (${b.bill_no})`;
@@ -776,6 +776,7 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
                             <button
                                 key={b.id}
                                 type="button"
+                                className="jd-mono"
                                 onClick={() => startEdit(b)}
                                 title={`${text} · ${b.bill_date} · Rs. ${money(b.net_amount)}`}
                                 style={{

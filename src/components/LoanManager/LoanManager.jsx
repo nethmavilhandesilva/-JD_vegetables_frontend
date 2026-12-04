@@ -362,13 +362,13 @@ const LoanManager = () => {
             <Sidebar />
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '20px', width: 'calc(100vw - 260px)' }}>
                 <style>{`
-                    body { background-color: #99ff99 !important; }
-                    .custom-card { background-color: #004d00 !important; color: #fff; padding: 25px; border-radius: 10px; }
+                    body { background: var(--jd-page-bg) !important; }
+                    .custom-card { background-color: var(--jd-bar) !important; color: #fff; padding: 25px; border-radius: 10px; }
                     .form-control, .form-select { padding: 0.15rem 0.4rem !important; font-size: 0.75rem !important; border: 1px solid black !important; color: black !important; font-weight: bold !important; background-color: white !important; }
                     .table td, .table th { padding: 0.3rem; font-size: 0.875rem; }
                     label { font-weight: 500; margin-bottom: 0.2rem; color: #fff; }
                     .table th { background-color: #006600; color: white; }
-                    .bg-custom-dark { background-color: #004d00 !important; color: #fff; }
+                    .bg-custom-dark { background-color: var(--jd-bar) !important; color: #fff; }
                     .creatable-select__control { min-height: 25px !important; border-color: black !important; box-shadow: none !important; }
                 `}</style>
 

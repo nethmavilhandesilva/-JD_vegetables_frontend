@@ -169,7 +169,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
         <div>
             {/* === Top Navigation Bar - Hidden on Supplier Report pages === */}
             {!shouldHideNavbar && (
-                <nav className="navbar navbar-expand-lg navbar-dark fixed-top" style={{ backgroundColor: '#004d00', width: '100%', zIndex: 1030 }}>
+                <nav className="navbar navbar-expand-lg navbar-dark fixed-top" style={{ backgroundColor: 'var(--jd-bar)', width: '100%', zIndex: 1030 }}>
                     <div className="container-fluid">
                         <Link className="navbar-brand fw-bold d-flex align-items-center me-3" to="/">
                             <i className="material-icons align-middle me-2">warehouse</i>
@@ -212,7 +212,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                                         <li><hr className="dropdown-divider" /></li>
                                         <li>
                                             <button type="button" className="dropdown-item text-success" onClick={openTodaysKuliyaModal}>
-                                                <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> {tr("Today's Bag Cost", 'අද මලු වියදම')}
+                                                <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> {tr("Today's Vedges", 'අද එළවළු')}
                                             </button>
                                         </li>
                                         <li><hr className="dropdown-divider" /></li>
@@ -264,7 +264,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                                         value={localPrintMode}
                                         onChange={handlePrintModeChange}
                                         className="form-select form-select-sm me-2"
-                                        style={{ width: '100px', backgroundColor: '#006400', color: 'white', border: '1px solid #4a5568' }}
+                                        style={{ width: '100px', backgroundColor: 'var(--jd-panel-head)', color: 'white', border: '1px solid #4a5568' }}
                                     >
                                         <option value="thermal">Thermal</option>
                                         <option value="a4">{tr('A4 Paper', 'A4 කඩදාසි')}</option>
@@ -300,7 +300,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
 
             {/* Bottom Navigation Bar - Hidden on Supplier Report pages */}
             {!shouldHideNavbar && (
-                <nav className="navbar navbar-dark fixed-bottom layout-bottom-nav" style={{ backgroundColor: '#004d00', width: '100%', zIndex: 1030 }}>
+                <nav className="navbar navbar-dark fixed-bottom layout-bottom-nav" style={{ backgroundColor: 'var(--jd-bar)', width: '100%', zIndex: 1030 }}>
                     <div className="container-fluid d-flex flex-nowrap justify-content-start align-items-center">
                         {/* Text box shown as dots, not type="password": on every page Chrome took this for a
                             login form and filled the saved user ID into the box before it (e.g. a search box) */}
@@ -315,7 +315,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                             value={bottomPassword}
                             onChange={handleBottomPasswordChange}
                             className="form-control form-control-sm me-3"
-                            style={{ width: '100px', backgroundColor: '#003300', color: '#fff', border: '1px solid #66bb6a', WebkitTextSecurity: 'disc' }}
+                            style={{ width: '100px', backgroundColor: 'var(--jd-bar-dark)', color: '#fff', border: '1px solid #66bb6a', WebkitTextSecurity: 'disc' }}
                         />
                         
                         {/* Bottom Navigation Buttons */}

@@ -112,14 +112,14 @@ const GrnSalesOverviewReport2 = ({ isOpen, onClose }) => {
                   font-size: 11px; 
                   line-height: 1.3;
                   margin: 15px;
-                  background-color: #99ff99;
+                  background: var(--jd-page-bg);
               }
               .header { 
                   text-align: center; 
                   margin-bottom: 20px;
                   border-bottom: 2px solid #333;
                   padding-bottom: 10px;
-                  background-color: #004d00;
+                  background-color: var(--jd-bar);
                   color: white;
                   padding: 15px;
                   border-radius: 5px;
@@ -309,7 +309,7 @@ const GrnSalesOverviewReport2 = ({ isOpen, onClose }) => {
             ></button>
           </div>
           
-          <div className="modal-body printable-area" style={{ backgroundColor: '#99ff99', overflow: 'auto' }}>
+          <div className="modal-body printable-area" style={{ background: 'var(--jd-page-bg)', overflow: 'auto' }}>
             {loading ? (
               <div className="text-center py-5">
                 <div className="spinner-border text-primary" role="status">
@@ -338,7 +338,7 @@ const GrnSalesOverviewReport2 = ({ isOpen, onClose }) => {
                 </div>
 
                 <div className="card shadow-sm mb-4">
-                  <div className="card-header text-center" style={{ backgroundColor: '#004d00' }}>
+                  <div className="card-header text-center" style={{ backgroundColor: 'var(--jd-bar)' }}>
                     <div className="report-title-bar">
                       <h2 className="company-name text-white">{companyName}</h2>
                       <h4 className="fw-bold text-white">{tr('📦 Remaining Stock Report', '📦 ඉතිරි වාර්තාව')}</h4>
@@ -414,7 +414,7 @@ const GrnSalesOverviewReport2 = ({ isOpen, onClose }) => {
                       box-shadow: none !important; 
                     }
                     .modal-body { 
-                      background-color: #99ff99 !important;
+                      background: var(--jd-page-bg) !important;
                       padding: 0 !important;
                     }
                     .card {
@@ -422,7 +422,7 @@ const GrnSalesOverviewReport2 = ({ isOpen, onClose }) => {
                       box-shadow: none !important;
                     }
                     .card-header {
-                      background-color: #004d00 !important;
+                      background-color: var(--jd-bar) !important;
                       color: white !important;
                     }
                     table {

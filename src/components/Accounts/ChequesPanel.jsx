@@ -110,6 +110,9 @@ export default function ChequesPanel() {
 
     const pending = useMemo(() => cheques.filter((c) => !c.payment_option), [cheques]);
     const listed = useMemo(() => cheques.filter((c) => c.payment_option), [cheques]);
+    const sumAmounts = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
+    const pendingTotal = useMemo(() => sumAmounts(pending), [pending]);
+    const listedTotal = useMemo(() => sumAmounts(listed), [listed]);
 
     const clearForm = () => {
         setForm(emptyCheque());
@@ -234,7 +237,8 @@ export default function ChequesPanel() {
                 </div>
             </form>
 
-            <div className="btn-group mb-2" role="group" aria-label={tr('Cheque pages', 'චෙක්පත් පිටු')}>
+            <div className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
+            <div className="btn-group" role="group" aria-label={tr('Cheque pages', 'චෙක්පත් පිටු')}>
                 <button type="button" className={`btn fw-bold ${page === 'pending' ? 'btn-success' : 'btn-outline-success'}`} aria-pressed={page === 'pending'}
                     onClick={() => { setPage('pending'); setListMsg(null); }}>
                     {tr('Cheques', 'චෙක්පත්')} ({pending.length})
@@ -243,6 +247,12 @@ export default function ChequesPanel() {
                     onClick={() => { setPage('list'); setListMsg(null); setActionsFor(null); }}>
                     {tr('Cheque List', 'චෙක්පත් ලැයිස්තුව')} ({listed.length})
                 </button>
+            </div>
+            {/* Total of the Amount column of the table shown below */}
+            <div className="bg-white rounded border border-success px-3 py-2 fw-bold fs-5" style={{ color: '#1b5e20' }} data-testid="cheques-total">
+                {page === 'pending' ? tr('Cheques Total', 'චෙක්පත් එකතුව') : tr('Cheque List Total', 'චෙක්පත් ලැයිස්තු එකතුව')}:{' '}
+                <span className="text-dark">Rs. {money(page === 'pending' ? pendingTotal : listedTotal)}</span>
+            </div>
             </div>
             {listMsg && <div role="status" className={`alert alert-${listMsg.ok ? 'success' : 'danger'} py-2`}>{listMsg.text}</div>}
 

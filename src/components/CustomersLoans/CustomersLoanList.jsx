@@ -62,7 +62,7 @@ const CustomersLoanList = () => {
 
     return (
         <div className="container-fluid mt-4">
-            <div className="card" style={{ backgroundColor: '#004d00', color: '#fff' }}>
+            <div className="card" style={{ backgroundColor: 'var(--jd-bar)', color: '#fff' }}>
                 <div className="card-body">
                     {message && (
                         <div className={`alert ${message.includes('Error') ? 'alert-danger' : 'alert-success'}`}>

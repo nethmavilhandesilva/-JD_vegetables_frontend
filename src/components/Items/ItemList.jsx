@@ -80,13 +80,13 @@ const ItemList = () => {
     }
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#99ff99' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--jd-page-bg)' }}>
             
             {/* ---------- SIDEBAR ---------- */}
             <div
                 style={{
                     width: '260px',
-                    backgroundColor: '#004d00',
+                    backgroundColor: 'var(--jd-bar)',
                     color: 'white',
                     padding: '20px',
                     display: 'flex',
@@ -141,7 +141,7 @@ const ItemList = () => {
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px', width: 'calc(100vw - 260px)' }}>
                 <div
                     style={{
-                        backgroundColor: '#006400',
+                        backgroundColor: 'var(--jd-panel-head)',
                         borderRadius: '12px',
                         padding: '24px',
                         boxShadow: '0 4px 12px rgba(0,0,0,0.15)',

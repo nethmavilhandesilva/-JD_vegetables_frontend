@@ -77,7 +77,7 @@ const WeightReportModal = ({ isOpen, onClose }) => {
       <div className={`modal-dialog ${showReport ? 'modal-xl' : 'modal-md'}`}>
         <div className="modal-content" style={{ borderRadius: '12px', border: 'none', overflow: 'hidden' }}>
           
-          <div className="modal-header" style={{ backgroundColor: showReport ? '#f8f9fa' : '#99ff99' }}>
+          <div className="modal-header" style={{ backgroundColor: showReport ? '#f8f9fa' : '#0f4673' }}>
             <h5 className="modal-title fw-bold">
               {showReport ? '📊 Weight Based Report' : tr('⚖️ Weight Based Report', '⚖️ බර අනුව වාර්තාව')}
             </h5>

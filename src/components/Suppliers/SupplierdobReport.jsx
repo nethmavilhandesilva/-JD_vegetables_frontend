@@ -35,11 +35,11 @@ const SupplierReport = () => {
     };
                                                                                                                                                                                                                                      
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#99ff99' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--jd-page-bg)' }}>
             <Sidebar />
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px' }}>
                 <div className="card shadow-lg border-0 rounded-4 overflow-hidden">
-                    <div className="card-header border-0 py-4 text-center" style={{ backgroundColor: '#004d00', color: 'white' }}>
+                    <div className="card-header border-0 py-4 text-center" style={{ backgroundColor: 'var(--jd-bar)', color: 'white' }}>
                         <h2 className="fw-bold mb-0">{tr('📅 Supplier Report', '📅 සැපයුම්කරු වාර්තාව (Supplier Report)')}</h2>
                     </div>
 

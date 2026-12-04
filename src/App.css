@@ -6,7 +6,7 @@
 
 /* Apply background to both html and body to ensure it covers the full viewport */
 html, body {
-    background-color: #99ccff !important; /* light blue page background */
+    background: var(--jd-page-bg) !important; /* light blue page background */
     margin: 0;
     padding: 0;
     /* This ensures the background color stretches with the content */
@@ -33,7 +33,7 @@ html, body {
 
 .left-sidebar, .right-sidebar {
     /* Green sidebar background */
-    background-color: #1ec139ff; 
+    background-color: var(--jd-panel); 
     border-radius: 0.75rem;
     max-height: 80.5vh;
     width: 180px;

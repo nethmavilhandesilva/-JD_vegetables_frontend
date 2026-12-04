@@ -209,7 +209,7 @@ const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, o
     const creditLimitMessage = checkCreditLimit();
 
     return (
-        <div className="border border-2 border-dark rounded p-3 mb-4" style={{ backgroundColor: '#004d00' }}>
+        <div className="border border-2 border-dark rounded p-3 mb-4" style={{ backgroundColor: 'var(--jd-bar)' }}>
             <h4 className="text-white mb-3">
                 {isEditing ? 'Edit Loan Record' : 'Add New Loan'}
             </h4>

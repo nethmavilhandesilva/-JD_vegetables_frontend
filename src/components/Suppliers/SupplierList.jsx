@@ -82,7 +82,7 @@ const SupplierList = () => {
 
   if (loading) {
     return (
-      <div className="d-flex justify-content-center align-items-center vh-100" style={{ backgroundColor: '#99ff99' }}>
+      <div className="d-flex justify-content-center align-items-center vh-100" style={{ background: 'var(--jd-page-bg)' }}>
         <div className="spinner-border text-success" role="status">
           <span className="visually-hidden">Loading...</span>
         </div>
@@ -91,13 +91,13 @@ const SupplierList = () => {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#99ff99' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--jd-page-bg)' }}>
 
       {/* --- VERTICAL SIDEBAR --- */}
       <div
         style={{
           width: '260px',
-          backgroundColor: '#004d00',
+          backgroundColor: 'var(--jd-bar)',
           color: 'white',
           padding: '20px',
           display: 'flex',
@@ -154,7 +154,7 @@ const SupplierList = () => {
         <div
           className="card shadow-lg border-0 rounded-4"
           style={{
-            backgroundColor: '#006400',
+            backgroundColor: 'var(--jd-panel-head)',
             color: '#fff',
             overflow: 'hidden'
           }}
@@ -189,7 +189,7 @@ const SupplierList = () => {
             {/* Table */}
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0 bg-white shadow-sm">
-                <thead style={{ backgroundColor: '#004d00', color: 'white' }}>
+                <thead style={{ backgroundColor: 'var(--jd-bar)', color: 'white' }}>
                   <tr className="text-center">
                     <th>{tr('Photo', 'ඡායාරූපය')}</th>
                     <th>{tr('Code', 'සංකේතය')}</th>

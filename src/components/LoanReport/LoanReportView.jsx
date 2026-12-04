@@ -100,7 +100,7 @@ const LoanReportView = () => {
     };
 
     if (loading) return (
-        <div className="d-flex justify-content-center align-items-center vh-100" style={{backgroundColor: '#99ff99'}}>
+        <div className="d-flex justify-content-center align-items-center vh-100" style={{background: 'var(--jd-page-bg)'}}>
             <div className="spinner-border text-success"></div>
         </div>
     );
@@ -108,11 +108,11 @@ const LoanReportView = () => {
     const grandTotal = loans.reduce((total, loan) => total + parseFloat(loan.total_amount || 0), 0);
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#99ff99' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--jd-page-bg)' }}>
             
             {/* --- VERTICAL SIDEBAR --- */}
             <div style={{
-                width: '260px', backgroundColor: '#004d00', color: 'white', padding: '20px',
+                width: '260px', backgroundColor: 'var(--jd-bar)', color: 'white', padding: '20px',
                 display: 'flex', flexDirection: 'column', position: 'fixed', height: '100vh',
                 overflowY: 'auto', boxShadow: '2px 0 5px rgba(0,0,0,0.2)', zIndex: 1000
             }}>
@@ -159,7 +159,7 @@ const LoanReportView = () => {
 
             {/* --- MAIN CONTENT AREA --- */}
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px', width: 'calc(100vw - 260px)' }}>
-                <div className="card shadow-lg border-0 rounded-4" style={{ backgroundColor: '#006400', color: '#fff', overflow: 'hidden' }}>
+                <div className="card shadow-lg border-0 rounded-4" style={{ backgroundColor: 'var(--jd-panel-head)', color: '#fff', overflow: 'hidden' }}>
                     <div className="card-header border-0 py-4 text-center">
                         <h2 className="fw-bold mb-0">{companyName}</h2>
                         <h4 className="opacity-75">{tr('Loan Report', 'ණය වාර්තාව (Loan Report)')}</h4>
@@ -182,7 +182,7 @@ const LoanReportView = () => {
 
                         <div className="table-responsive">
                             <table className="table table-hover table-bordered align-middle bg-white shadow-sm">
-                                <thead style={{ backgroundColor: '#004d00', color: 'white' }}>
+                                <thead style={{ backgroundColor: 'var(--jd-bar)', color: 'white' }}>
                                     <tr className="text-center">
                                         <th>{tr('Customer Name', 'පාරිභෝගික නම (Customer Name)')}</th>
                                         <th className="text-end">{tr('Amount (Rs.)', 'මුදල (Amount Rs.)')}</th>

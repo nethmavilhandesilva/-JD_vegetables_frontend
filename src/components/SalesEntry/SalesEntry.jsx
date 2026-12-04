@@ -249,8 +249,8 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
     const isSelected = (item) => type === "printed" ? selectedPrintedCustomer === `${item.customerCode}-${item.billNo}` : selectedUnprintedCustomer === item.customerCode;
 
     return (
-        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh", overflowY: "auto" }}>
-            <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
+        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black" style={{ backgroundColor: "var(--jd-panel)", maxHeight: "80.5vh", overflowY: "auto" }}>
+            <div style={{ backgroundColor: "var(--jd-panel-head)" }} className="p-1 rounded-t-xl">
                 <div className="flex items-center justify-center gap-2 mb-1">
                     <h2 className="font-bold text-white whitespace-nowrap" style={{ fontSize: '14px' }}>
                         {type === "printed" ? tr('Printed', 'මුද්‍රණය කළ') : tr('Unprinted', 'මුද්‍රණය නොකළ')}
@@ -290,7 +290,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                 />
             </div>
             <div className="py-1">
-                {displayItems.length === 0 ? (<p className="text-gray-700 p-2 text-center text-xs">{tr('No records.', 'වාර්තා නොමැත.')}</p>) : (
+                {displayItems.length === 0 ? (<p className="p-2 text-center text-xs" style={{ color: '#dbeafe' }}>{tr('No records.', 'වාර්තා නොමැත.')}</p>) : (
                     <ul className="flex flex-col px-1">
                         {displayItems.map((item) => {
                             const customerCode = item.customerCode;
@@ -313,7 +313,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                     >
                                         <span
                                             style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'inherit', width: '100%' }}
-                                            className={`font-semibold ${isItemSelected ? 'text-black' : 'text-gray-700'}`}
+                                            className={`jd-mono font-semibold ${isItemSelected ? 'text-black' : 'text-gray-700'}`}
                                             title={buttonText}
                                         >
                                             {buttonText}
@@ -2951,12 +2951,12 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             {state.isPrinting && (<div className="fixed top-0 left-0 right-0 bg-yellow-500 text-black py-1 text-center text-sm z-50">Printing in progress... Please wait</div>)}
 
             <div className="three-column-layout" style={{ opacity: isLoading ? 0.7 : 1, display: 'grid', gridTemplateColumns: lane ? 'minmax(0, 1fr)' : '200px 1fr 200px', gap: lane ? '8px' : '16px', padding: lane ? '10px 4px' : '10px', marginTop: '-149px' }}>
-                {!lane && <div className="left-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto' }}>
+                {!lane && <div className="left-sidebar" style={{ backgroundColor: 'var(--jd-panel)', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto' }}>
                     {hasData ? (
                         <CustomerList customers={printedCustomers} type="printed" searchQuery={searchQueries.printed} onSearchChange={setPrintedSearch} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableCustomerClick} formatDecimal={formatDecimal} allSales={allSales} isCashFilterActive={state.isCashFilterActive} toggleCashFilter={toggleCashFilterStable} />
                     ) : (
-                        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh" }}>
-                            <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
+                        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "var(--jd-panel)", maxHeight: "80.5vh" }}>
+                            <div style={{ backgroundColor: "var(--jd-panel-head)" }} className="p-1 rounded-t-xl">
                                 <h2 className="font-bold text-white mb-1 whitespace-nowrap text-center" style={{ fontSize: '14px' }}>
                                     {tr('Printed', 'මුද්‍රණය කළ')}
                                 </h2>
@@ -3677,12 +3677,12 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                     )}
                 </div>
 
-                {!lane && <div className="right-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', gridColumnStart: lane === 'B' ? 2 : 3, gridColumnEnd: lane === 'B' ? 3 : 4 }}>
+                {!lane && <div className="right-sidebar" style={{ backgroundColor: 'var(--jd-panel)', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', gridColumnStart: lane === 'B' ? 2 : 3, gridColumnEnd: lane === 'B' ? 3 : 4 }}>
                     {hasData ? (
                         <CustomerList customers={unprintedCustomers} type="unprinted" searchQuery={searchQueries.unprinted} onSearchChange={setUnprintedSearch} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableCustomerClick} formatDecimal={formatDecimal} allSales={allSales} />
                     ) : (
-                        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh" }}>
-                            <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
+                        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "var(--jd-panel)", maxHeight: "80.5vh" }}>
+                            <div style={{ backgroundColor: "var(--jd-panel-head)" }} className="p-1 rounded-t-xl">
                                 <h2 className="font-bold text-white mb-1 whitespace-nowrap text-center" style={{ fontSize: '14px' }}>{tr('Unprinted', 'මුද්‍රණය නොකළ')}</h2>
                             </div>
                             <div className="py-4">

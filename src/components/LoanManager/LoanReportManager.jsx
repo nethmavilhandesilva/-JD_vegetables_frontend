@@ -52,7 +52,7 @@ const LoanReportManager = () => {
 
     // Layout Style: Full page background with sidebar offset
     const pageWrapperStyle = {
-        backgroundColor: '#99ff99',
+        background: 'var(--jd-page-bg)',
         minHeight: '100vh',
         display: 'flex'
     };
@@ -172,7 +172,7 @@ const ReportContent = ({ data }) => {
     let paidTotal = 0;
 
     return (
-        <div className="card shadow-lg border-0 rounded-3 overflow-hidden w-100" style={{ backgroundColor: '#006400', color: 'white' }}>
+        <div className="card shadow-lg border-0 rounded-3 overflow-hidden w-100" style={{ backgroundColor: 'var(--jd-panel-head)', color: 'white' }}>
             {/* Report Header */}
             <div className="p-4 border-bottom border-success border-opacity-25">
                 <div className="d-flex justify-content-between align-items-center">
@@ -227,7 +227,7 @@ const ReportContent = ({ data }) => {
                             );
                         })}
                     </tbody>
-                    <tfoot className="fw-bold" style={{ backgroundColor: '#004d00' }}>
+                    <tfoot className="fw-bold" style={{ backgroundColor: 'var(--jd-bar)' }}>
                         <tr>
                             <td colSpan="2" className="text-end py-3 px-4">{tr('Totals:', 'එකතුව (Totals):')}</td>
                             <td className="text-end px-3">{receivedTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>

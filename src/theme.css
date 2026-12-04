@@ -1,0 +1,37 @@
+/* =========================================================
+   JD Vegetables – "Oceanic" look for the whole system.
+   Only the background colours and the font are set here;
+   layouts, buttons and printed bills are not touched.
+   ========================================================= */
+
+:root:root {
+  /* Page background (was light blue #99ccff / light green #99ff99) */
+  --jd-page-bg: linear-gradient(180deg, #0b2c4a 0%, #0f4673 40%, #17609a 75%, #2c80b8 100%) fixed;
+  /* Top / bottom bars and side menus (was dark green #004d00) */
+  --jd-bar: #0a2742;
+  --jd-bar-gradient: linear-gradient(90deg, #0a2742 0%, #0e3a60 100%);
+  --jd-bar-dark: #071d33;        /* was #003300 */
+  /* Panels such as Printed / Unprinted (was bright green #1ec139) */
+  --jd-panel: #12528a;
+  /* Panel headers and cards (was #006400) */
+  --jd-panel-head: #0d3d68;
+  --jd-panel-border: rgba(140, 200, 255, 0.28);
+
+  /* Font */
+  --jd-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --jd-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bs-body-font-family: var(--jd-font);
+  font-family: var(--jd-font);
+}
+
+html,
+body {
+  background: var(--jd-page-bg) !important;
+  font-family: var(--jd-font);
+}
+
+/* Bill numbers and amounts in the Printed / Unprinted lists */
+.jd-mono {
+  font-family: var(--jd-mono) !important;
+  font-variant-numeric: tabular-nums;
+}

@@ -161,11 +161,11 @@ const CreateSupplier = () => {
   };
 
   return (
-    <div style={{ backgroundColor: '#99ff99', minHeight: '100vh', width: '100%' }}>
+    <div style={{ background: 'var(--jd-page-bg)', minHeight: '100vh', width: '100%' }}>
       <Sidebar />
       <div style={{ marginLeft: '260px', padding: '60px 40px' }}>
         <div className="col-12">
-          <div className="p-5 rounded-4 shadow-lg text-light" style={{ backgroundColor: '#004d00' }}>
+          <div className="p-5 rounded-4 shadow-lg text-light" style={{ backgroundColor: 'var(--jd-bar)' }}>
             <h2 className="text-center mb-5 fw-bold" style={{ fontSize: '2.5rem' }}>
               {tr('+ New Supplier', '+ නව සැපයුම්කරු')}
             </h2>

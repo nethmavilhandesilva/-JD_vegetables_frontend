@@ -17,7 +17,7 @@ const Sidebar = () => {
 
     const sidebarStyle = {
         width: '260px',
-        backgroundColor: '#004d00',
+        backgroundColor: 'var(--jd-bar)',
         color: 'white',
         padding: '20px',
         display: 'flex',

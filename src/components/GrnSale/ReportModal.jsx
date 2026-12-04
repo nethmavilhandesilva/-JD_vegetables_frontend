@@ -142,7 +142,7 @@ const GrnSaleReportModal = ({ isOpen, onClose }) => {
   return (
     <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
       <div className="modal-dialog">
-        <div className="modal-content" style={{ backgroundColor: '#99ff99' }}>
+        <div className="modal-content" style={{ background: 'var(--jd-page-bg)' }}>
           <div className="modal-header">
             <h5 className="modal-title">{tr('📄 Sales Report by GRN Code', '📄 GRN කේතය අනුව විකුණුම් වාර්තාව')}</h5>
             <button type="button" className="btn-close" onClick={onClose} disabled={loading}></button>

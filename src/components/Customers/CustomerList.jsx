@@ -91,9 +91,9 @@ export default function CustomerList() {
   };
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#99ff99" }}>
+    <div style={{ display: "flex", minHeight: "100vh", background: "var(--jd-page-bg)" }}>
       {/* --- SIDEBAR --- */}
-      <div style={{ width: "260px", backgroundColor: "#004d00", color: "white", padding: "20px", display: "flex", flexDirection: "column", position: "fixed", height: "100vh", overflowY: "auto", boxShadow: "2px 0 5px rgba(0,0,0,0.2)", zIndex: 1000 }}>
+      <div style={{ width: "260px", backgroundColor: "var(--jd-bar)", color: "white", padding: "20px", display: "flex", flexDirection: "column", position: "fixed", height: "100vh", overflowY: "auto", boxShadow: "2px 0 5px rgba(0,0,0,0.2)", zIndex: 1000 }}>
         <Link className="navbar-brand fw-bold d-flex align-items-center mb-4 text-white text-decoration-none" to="/sales">
           <i className="material-icons me-2">warehouse</i> {tr('Home', 'මුල් පිටුව')}
         </Link>
@@ -125,7 +125,7 @@ export default function CustomerList() {
       {/* --- CONTENT --- */}
       <div style={{ marginLeft: "260px", flexGrow: 1, padding: "30px", width: "calc(100vw - 260px)" }}>
         {!showForm ? (
-          <div style={{ backgroundColor: "#006400", borderRadius: "12px", padding: "24px", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
+          <div style={{ backgroundColor: "var(--jd-panel-head)", borderRadius: "12px", padding: "24px", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
             <h2 className="text-center text-white mb-4">{tr('Customer List', 'පාරිභෝගික ලැයිස්තුව')}</h2>
             
             <div className="row mb-3 align-items-center">
