@@ -257,13 +257,6 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
     const displayItems = type === "printed" ? filteredPrintedGroups : filteredUnprintedCustomers;
     const isSelected = (item) => type === "printed" ? selectedPrintedCustomer === `${item.customerCode}-${item.billNo}` : selectedUnprintedCustomer === item.customerCode;
 
-    // Time of a bill for its card, e.g. "04:12 PM"
-    const timeOf = (t) => {
-        if (!t) return '';
-        const d = new Date(String(t).replace(' ', 'T'));
-        return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-    };
-
     return (
         <div className="se-side">
             <div className="se-side-head">
@@ -327,26 +320,8 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                         className={`se-side-item ${isItemSelected ? 'is-selected' : ''}`}
                                         title={buttonText}
                                     >
-                                        {type === "printed" ? (
-                                            <>
-                                                <span className="se-side-item-main">
-                                                    <span className="se-side-code jd-mono">{buttonText}</span>
-                                                    <span className="se-side-time">{timeOf(item.latest)}</span>
-                                                </span>
-                                                <span className="se-side-amt jd-mono">Rs.{formatDecimal(item.total)}</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <span className="se-side-item-row">
-                                                    <span className="se-side-code">{buttonText}</span>
-                                                    <span className="se-side-pill">{item.count} {item.count === 1 ? tr('item', 'අයිතමය') : tr('items', 'අයිතම')}</span>
-                                                </span>
-                                                <span className="se-side-item-row se-side-pending">
-                                                    <span>{tr('Pending:', 'ඉතිරි:')}</span>
-                                                    <span className="se-side-amt jd-mono">Rs. {formatDecimal(item.total)}</span>
-                                                </span>
-                                            </>
-                                        )}
+                                        {/* Printed: customer-bill no; unprinted: customer code only */}
+                                        <span className={`se-side-code ${type === "printed" ? 'jd-mono' : ''}`}>{buttonText}</span>
                                     </button>
                                 </li>
                             );
