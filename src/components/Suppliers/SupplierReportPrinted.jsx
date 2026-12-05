@@ -987,7 +987,8 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
 
         const supplierCodes = Object.keys(groupedItems);
         const buttonBaseStyle = { width: '100%', display: 'block', textAlign: 'left', padding: '10px 15px', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', border: 'none', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', fontSize: '1rem', marginBottom: '4px', boxSizing: 'border-box' };
-        const buttonStyle = type === 'printed' ? { ...buttonBaseStyle, backgroundColor: '#1E88E5', color: 'white' } : { ...buttonBaseStyle, backgroundColor: '#FF7043', color: 'white' };
+        // Same light blue on both lists (matches the billing screen side lists)
+        const buttonStyle = { ...buttonBaseStyle, backgroundColor: 'rgba(0, 150, 199, 0.30)', border: '1px solid rgba(0, 180, 216, 0.45)', borderRadius: '10px', color: '#F2FAFD' };
 
         if (items.length === 0) return <p style={{ color: '#dbeafe', padding: '10px' }}>{searchTerm ? `No results found` : tr('No suppliers in this category', 'මෙම ප්‍රවර්ගයේ සැපයුම්කරු නොමැත')}</p>;
 
@@ -1268,10 +1269,10 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
                                                 width: '100%',
                                                 padding: '10px',
                                                 marginBottom: '5px',
-                                                backgroundColor: '#FF7043',
-                                                color: 'white',
-                                                border: 'none',
-                                                borderRadius: '6px',
+                                                backgroundColor: 'rgba(0, 150, 199, 0.30)',
+                                                color: '#F2FAFD',
+                                                border: '1px solid rgba(0, 180, 216, 0.45)',
+                                                borderRadius: '10px',
                                                 cursor: 'pointer',
                                                 textAlign: 'left'
                                             }}
