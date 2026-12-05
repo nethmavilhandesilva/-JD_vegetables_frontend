@@ -1715,10 +1715,9 @@ const SupplierReport = () => {
         }, [items, type]);
 
         const supplierCodes = Object.keys(groupedItems);
-        // Same look as the billing screen side lists: mono font, 12.5px bold
-        const buttonBaseStyle = { width: '100%', display: 'block', textAlign: 'left', padding: '8px 10px', borderRadius: '10px', cursor: 'pointer', fontWeight: '700', border: 'none', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', fontSize: '12.5px', fontFamily: "'JetBrains Mono', ui-monospace, monospace", marginBottom: '6px', boxSizing: 'border-box' };
+        const buttonBaseStyle = { width: '100%', display: 'block', textAlign: 'left', padding: '10px 15px', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', border: 'none', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', fontSize: '1rem', marginBottom: '4px', boxSizing: 'border-box' };
         // Same light blue on both lists (matches the billing screen side lists)
-        const buttonStyle = { ...buttonBaseStyle, backgroundColor: 'rgba(0, 150, 199, 0.30)', border: '1.5px solid #000', borderRadius: '10px', color: '#F2FAFD' };
+        const buttonStyle = { ...buttonBaseStyle, backgroundColor: 'rgba(0, 150, 199, 0.30)', border: '1px solid rgba(0, 180, 216, 0.45)', borderRadius: '10px', color: '#F2FAFD' };
 
         if (items.length === 0) return <p style={{ color: '#dbeafe', padding: '10px' }}>{searchTerm ? `No results found` : tr('No suppliers in this category', 'මෙම ප්‍රවර්ගයේ සැපයුම්කරු නොමැත')}</p>;
 
@@ -1728,7 +1727,7 @@ const SupplierReport = () => {
                     <div key={code}>
                         {groupedItems[code].map(id => (
                             <button key={id} onClick={() => type === 'printed' ? handlePrintedBillClick(code, id) : handleUnprintedBillClick(code, null)} style={buttonStyle}>
-                                <span style={{ display: "block", textAlign: "left", fontSize: "12.5px", fontWeight: "700" }}>{type === 'printed' ? `${code}-${id}` : `${code}`}</span>
+                                <span style={{ display: "block", textAlign: "left", fontSize: "15px", fontWeight: "600" }}>{type === 'printed' ? `${code}-${id}` : `${code}`}</span>
                             </button>
                         ))}
                     </div>
