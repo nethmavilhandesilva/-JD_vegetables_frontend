@@ -606,6 +606,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
             min-width: ${styles.containerWidth};
             background: white;
             padding: ${styles.padding};
+            border: 0.4mm solid #000; /* black border around the A4 bill */
             margin: ${topMargin} auto 0 auto;
             box-shadow: 0 0 10px rgba(0,0,0,0.1);
             page-break-after: always;
