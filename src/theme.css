@@ -827,11 +827,11 @@
   .se-side-item.is-selected { border-color: #48CAE4; background: rgba(0,180,216,.55) !important; box-shadow: inset 4px 0 0 #90E0EF, 0 0 0 1px rgba(144,224,239,.35); }
   /* same colour on both side lists (wins over the general sidebar button rule) */
   .left-sidebar li > button.se-side-item,
-  .right-sidebar li > button.se-side-item { background-color: rgba(0,150,199,.30) !important; border: 1px solid rgba(0,180,216,.45) !important; border-radius: 10px !important; }
+  .right-sidebar li > button.se-side-item { background-color: rgba(0,150,199,.30) !important; border: 1.5px solid #000 !important; border-radius: 10px !important; }
   .left-sidebar li > button.se-side-item:hover,
-  .right-sidebar li > button.se-side-item:hover { background-color: rgba(0,150,199,.42) !important; border-color: rgba(0,180,216,.75) !important; }
+  .right-sidebar li > button.se-side-item:hover { background-color: rgba(0,150,199,.42) !important; border-color: #000 !important; }
   .left-sidebar li > button.se-side-item.is-selected,
-  .right-sidebar li > button.se-side-item.is-selected { background-color: rgba(0,180,216,.55) !important; border-color: #48CAE4 !important; }
+  .right-sidebar li > button.se-side-item.is-selected { background-color: rgba(0,180,216,.55) !important; border-color: #000 !important; }
   .left-sidebar li > button.se-side-item .se-side-time,
   .right-sidebar li > button.se-side-item .se-side-time { color: var(--text-secondary) !important; }
   .left-sidebar li > button.se-side-item .se-side-pill,
