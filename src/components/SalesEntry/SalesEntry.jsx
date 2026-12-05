@@ -2636,7 +2636,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                             style={{ background: '#374151', border: 'none', color: 'white', width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer', fontSize: '14px' }}
                         > ✕ </button>
                     </div>
-                    <div style={{ overflowY: 'auto', padding: '16px', backgroundColor: '#f1f1f1' }}>
+                    {/* jd-paper: the screen theme stays out of the bill preview (it looks like the printed bill) */}
+                    <div className="jd-paper" style={{ overflowY: 'auto', padding: '16px', backgroundColor: '#f1f1f1' }}>
                         <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
                     </div>
                     <div style={{ padding: '12px 16px', borderTop: '1px solid #ddd', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>

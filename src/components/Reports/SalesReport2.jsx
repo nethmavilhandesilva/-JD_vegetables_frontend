@@ -277,7 +277,7 @@ const SalesReport = () => {
                                 <h4 style={{ margin: 0 }}>{reportMode === 'customer' ? 'Customer Bill Preview' : 'Farmer Bill Preview'}</h4>
                                 <button onClick={() => setIsModalOpen(false)} style={{ padding: '5px 15px', cursor: 'pointer' }}>Close</button>
                             </div>
-                            <div dangerouslySetInnerHTML={{
+                            <div className="jd-paper" dangerouslySetInnerHTML={{
                                 __html: reportMode === 'customer'
                                     ? buildFullReceiptHTML(selectedBill, selectedBill[0].bill_no, selectedBill[0].customer_code)
                                     : buildFarmerBillHTML(selectedBill, selectedBill[0].supplier_bill_no, selectedBill[0].supplier_code)

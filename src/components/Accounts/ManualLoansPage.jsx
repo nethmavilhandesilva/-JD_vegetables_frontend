@@ -25,8 +25,8 @@ const styles = `
     body:has(.manual-loans) { display:block !important; }
     body:has(.manual-loans) #root, body:has(.manual-loans) .layout-main { width:100% !important; max-width:none !important; }
     .manual-loans { width:100%; max-width:1300px; margin:0 auto; text-align:left; }
-    .manual-loans .ml-card { background:#fff; border-radius:10px; padding:16px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,.12); color:#212529; }
-    .manual-loans .table thead th { background-color:#1b5e20 !important; color:#fff !important; white-space:nowrap; }
+    .manual-loans .ml-card { background:var(--bg-card, #175E85); border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:12px; padding:16px; margin-bottom:16px; box-shadow:var(--shadow-card); color:#F2FAFD; }
+    .manual-loans .table thead th { background-color:var(--bg-table-head, #114B6B) !important; color:#fff !important; white-space:nowrap; }
 `;
 
 export default function ManualLoansPage({ type }) {

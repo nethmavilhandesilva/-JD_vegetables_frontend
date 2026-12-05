@@ -31,7 +31,7 @@ const GrnReportView = ({ reportData, onClose }) => {
                   padding-bottom: 8px;
               }
               .grn-card {
-                  background: linear-gradient(135deg, #0a2742, #12528a);
+                  background: linear-gradient(135deg, #004d26, #006400);
                   color: white;
                   padding: 15px;
                   margin-bottom: 20px;
@@ -293,7 +293,7 @@ const GrnReportView = ({ reportData, onClose }) => {
       <div id="print-area">
         {Object.entries(groupedData).map(([code, data]) => (
           <div key={code} className="card" style={{
-            background: 'linear-gradient(135deg, #0a2742, #12528a)',
+            background: 'linear-gradient(135deg, #092E44, #175E85)',
             color: 'white',
             padding: '20px',
             marginBottom: '20px',

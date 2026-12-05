@@ -1,37 +1,689 @@
-/* =========================================================
-   JD Vegetables – "Oceanic" look for the whole system.
-   Only the background colours and the font are set here;
-   layouts, buttons and printed bills are not touched.
-   ========================================================= */
+/* =====================================================================
+   JD Vegetables - "Oceanic Depth" theme for the whole system.
+   Colours, fonts and font sizes taken from the Gemini design
+   (layered sea-blue panels + soft ice-blue inputs and tables).
+
+   Everything is inside @media screen, so printed bills and any
+   on-page printing keep their own (black on white) look.
+   ===================================================================== */
 
 :root:root {
-  /* Page background (was light blue #99ccff / light green #99ff99) */
-  --jd-page-bg: linear-gradient(180deg, #0b2c4a 0%, #0f4673 40%, #17609a 75%, #2c80b8 100%) fixed;
-  /* Top / bottom bars and side menus (was dark green #004d00) */
-  --jd-bar: #0a2742;
-  --jd-bar-gradient: linear-gradient(90deg, #0a2742 0%, #0e3a60 100%);
-  --jd-bar-dark: #071d33;        /* was #003300 */
-  /* Panels such as Printed / Unprinted (was bright green #1ec139) */
-  --jd-panel: #12528a;
-  /* Panel headers and cards (was #006400) */
-  --jd-panel-head: #0d3d68;
-  --jd-panel-border: rgba(140, 200, 255, 0.28);
+  /* ---- Design tokens (Oceanic Depth) ---- */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Font */
-  --jd-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --jd-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --bs-body-font-family: var(--jd-font);
-  font-family: var(--jd-font);
+  --bg-canvas: #124E70;
+  --bg-header: #092E44;
+  --bg-header-elevated: #0E4766;
+  --bg-card: #175E85;
+  --bg-card-subtle: #145376;
+  --bg-input: #DCEFF8;
+  --bg-table-head: #114B6B;
+  --bg-table-row-odd: #DCEFF8;
+  --bg-table-row-even: #CEE6F3;
+  --bg-table-hover: #BCE0F2;
+  --bg-table-selected: #A8D5EC;
+  --bg-footer: #092E44;
+  --text-primary: #F2FAFD;
+  --text-secondary: #CBE6F4;
+  --text-muted: #98C7DF;
+  --text-input: #08273A;
+  --text-input-muted: #466E85;
+  --text-table: #0A2E44;
+  --text-table-secondary: #28526B;
+  --text-header: #F8FCFF;
+  --text-header-muted: #90E0EF;
+  --border-subtle: rgba(144, 224, 239, 0.22);
+  --border-strong: rgba(144, 224, 239, 0.36);
+  --accent-primary: #0096C7;
+  --accent-primary-hover: #00B4D8;
+  --accent-soft: rgba(72, 202, 228, 0.18);
+  --accent-soft-text: #7CE2F7;
+  --danger-bg: #E63946;
+  --danger-text: #FF8A93;
+  --amber-text: #B45309;
+  --total-text: #02689C;
+  --shadow-card: 0 8px 20px -4px rgba(5, 25, 38, 0.32), 0 2px 6px -1px rgba(5, 25, 38, 0.2);
+
+  /* ---- Names used across the app's own components ---- */
+  --jd-page-bg: var(--bg-canvas);
+  --jd-bar: var(--bg-header);
+  --jd-bar-gradient: linear-gradient(90deg, #092E44 0%, #0E4766 100%);
+  --jd-bar-dark: var(--bg-header);
+  --jd-panel: var(--bg-card);
+  --jd-panel-head: var(--bg-header-elevated);
+  --jd-panel-border: var(--border-subtle);
+  --jd-font: var(--font-sans);
+  --jd-mono: var(--font-mono);
+
+  /* ---- Bootstrap ---- */
+  --bs-body-font-family: var(--font-sans);
+  --bs-body-font-size: 0.875rem;
+  --bs-body-bg: var(--bg-canvas);
+  --bs-body-color: var(--text-primary);
+  --bs-border-color: var(--border-strong);
+  --bs-border-radius: 0.5rem;
+  --bs-border-radius-lg: 0.75rem;
+  --bs-primary: #0096C7;
+  --bs-primary-rgb: 0, 150, 199;
+  --bs-link-color: #7CE2F7;
+  --bs-link-color-rgb: 124, 226, 247;
+  --bs-link-hover-color: #90E0EF;
+  --bs-secondary-color: var(--text-secondary);
+  --bs-heading-color: inherit;
+  font-family: var(--font-sans);
 }
 
-html,
-body {
-  background: var(--jd-page-bg) !important;
-  font-family: var(--jd-font);
-}
+@media screen {
+/* Bill previews shown inside a page (class jd-paper) keep the printed look */
+@scope (html) to (.jd-paper) {
+  /* ---------------- Page ---------------- */
+  html,
+  body {
+    background: var(--bg-canvas) !important;
+    color: var(--text-primary);
+    font-family: var(--font-sans) !important;
+    font-size: 14px;
+  }
+  body * {
+    font-family: inherit;
+  }
+  /* Icon fonts must keep their own font */
+  .material-icons,
+  .material-icons-outlined,
+  [class^="bi-"],
+  [class*=" bi-"],
+  .fa,
+  .fas,
+  .far,
+  .fab {
+    font-family: 'Material Icons', 'bootstrap-icons', 'Font Awesome 6 Free', 'Font Awesome 5 Free', inherit !important;
+  }
+  .material-icons {
+    font-family: 'Material Icons' !important;
+  }
 
-/* Bill numbers and amounts in the Printed / Unprinted lists */
-.jd-mono {
-  font-family: var(--jd-mono) !important;
-  font-variant-numeric: tabular-nums;
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1.15rem; }
+  h4 { font-size: 1.05rem; }
+  h5 { font-size: 0.95rem; }
+  h6 { font-size: 0.875rem; }
+
+  a { color: var(--accent-soft-text); }
+  a:hover { color: #90E0EF; }
+
+  /* Numbers: bill numbers, amounts, weights */
+  .jd-mono,
+  .font-mono-num,
+  .font-monospace,
+  code, kbd, pre {
+    font-family: var(--font-mono) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(9, 46, 68, 0.25); }
+  ::-webkit-scrollbar-thumb { background: rgba(144, 224, 239, 0.35); border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(144, 224, 239, 0.55); }
+
+  /* ---------------- Top and bottom bars ---------------- */
+  nav.navbar.fixed-top,
+  nav.navbar.fixed-bottom {
+    background: var(--bg-header) !important;
+    border-color: var(--border-subtle) !important;
+    box-shadow: 0 2px 10px rgba(5, 25, 38, 0.35);
+  }
+  nav.navbar.fixed-top { border-bottom: 1px solid var(--border-subtle); }
+  nav.navbar.fixed-bottom { border-top: 1px solid var(--border-subtle); }
+  .navbar .btn,
+  .navbar .nav-link {
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .navbar-brand { font-weight: 700; letter-spacing: -0.01em; }
+
+  /* ---------------- Panels / cards / modals ---------------- */
+  .card,
+  .modal-content,
+  .offcanvas,
+  .list-group-item,
+  .accordion-item,
+  .bg-white,
+  .bg-light,
+  .bg-body,
+  .bg-body-tertiary {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-subtle) !important;
+  }
+  .card,
+  .modal-content {
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 0.75rem !important;
+    box-shadow: var(--shadow-card);
+  }
+  .card-header,
+  .card-footer,
+  .modal-header,
+  .modal-footer {
+    background-color: var(--bg-header-elevated) !important;
+    color: var(--text-header) !important;
+    border-color: var(--border-subtle) !important;
+  }
+  .modal-title { font-size: 1rem; font-weight: 700; }
+  .modal-backdrop.show { opacity: 0.6; background-color: #051926; }
+  .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+
+  .dropdown-menu {
+    background-color: var(--bg-header-elevated) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow-card);
+    font-size: 0.8125rem;
+  }
+  .dropdown-item { color: var(--text-primary) !important; }
+  .dropdown-item:hover,
+  .dropdown-item:focus { background-color: rgba(14, 165, 233, 0.15) !important; color: #fff !important; }
+  .dropdown-divider { border-color: var(--border-subtle) !important; }
+
+  /* Text helpers that assumed a white page */
+  .text-dark,
+  .text-black,
+  .text-body { color: var(--text-primary) !important; }
+  .text-muted,
+  .text-secondary,
+  .text-body-secondary { color: var(--text-muted) !important; }
+  .text-success { color: #6EE7A8 !important; }
+  .text-primary { color: var(--accent-soft-text) !important; }
+  .text-danger { color: var(--danger-text) !important; }
+  .text-warning { color: #FCD34D !important; }
+  .text-info { color: #90E0EF !important; }
+  .border,
+  .border-top,
+  .border-bottom,
+  .border-start,
+  .border-end { border-color: var(--border-subtle) !important; }
+  hr { border-color: var(--border-strong); opacity: 1; }
+
+  /* ---------------- Labels ---------------- */
+  .form-label,
+  label.form-label,
+  .col-form-label {
+    font-size: 0.625rem;          /* 10px */
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary) !important;
+    margin-bottom: 0.25rem;
+  }
+  .form-check-label { font-size: 0.8125rem; color: var(--text-primary); }
+  .form-text { color: var(--text-muted) !important; font-size: 0.75rem; }
+
+  /* ---------------- Inputs (soft ice blue) ---------------- */
+  .form-control,
+  .form-select,
+  .input-group-text,
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  input[type="date"],
+  input[type="time"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="password"],
+  input:not([type]),
+  select,
+  textarea {
+    background-color: var(--bg-input) !important;
+    color: var(--text-input) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .form-control:focus,
+  .form-select:focus,
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none !important;
+    border-color: #48CAE4 !important;
+    box-shadow: 0 0 0 3px rgba(72, 202, 228, 0.28) !important;
+  }
+  .form-control::placeholder,
+  input::placeholder,
+  textarea::placeholder { color: var(--text-input-muted) !important; opacity: 1; }
+  .form-control:disabled,
+  .form-control[readonly],
+  input:disabled,
+  select:disabled { background-color: #C4DDEA !important; color: var(--text-input-muted) !important; }
+  input[type="number"],
+  .text-end.form-control { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  input[type="checkbox"],
+  input[type="radio"] { accent-color: var(--accent-primary); }
+  .form-check-input:checked { background-color: var(--accent-primary) !important; border-color: var(--accent-primary) !important; }
+
+  /* react-select boxes */
+  [class*="-control"][class*="css-"] {
+    background-color: var(--bg-input) !important;
+    border-color: var(--border-strong) !important;
+    border-radius: 0.5rem !important;
+  }
+  [class*="-singleValue"],
+  [class*="-input"] input { color: var(--text-input) !important; }
+  [class*="-placeholder"] { color: var(--text-input-muted) !important; }
+  [class*="-menu"][class*="css-"] {
+    background-color: #F2FAFD !important;
+    color: var(--text-input) !important;
+    border-radius: 0.5rem !important;
+    box-shadow: var(--shadow-card) !important;
+  }
+  [class*="-option"][class*="css-"] { color: var(--text-input) !important; }
+
+  /* ---------------- Tables (layered zebra rows) ---------------- */
+  .table {
+    --bs-table-bg: var(--bg-table-row-odd);
+    --bs-table-color: var(--text-table);
+    --bs-table-striped-bg: var(--bg-table-row-even);
+    --bs-table-striped-color: var(--text-table);
+    --bs-table-hover-bg: var(--bg-table-hover);
+    --bs-table-hover-color: var(--text-table);
+    --bs-table-active-bg: var(--bg-table-selected);
+    --bs-table-border-color: rgba(17, 75, 107, 0.18);
+    color: var(--text-table);
+    font-size: 0.8125rem;
+    border-radius: 0.75rem;
+  }
+  .table > tbody > tr:nth-of-type(even) > * { --bs-table-bg-type: var(--bg-table-row-even); }
+  .table > tbody > tr:hover > * { --bs-table-bg-state: var(--bg-table-hover); }
+  table thead th,
+  .table thead th,
+  .table > thead > tr > th,
+  .table-dark th,
+  thead.table-dark th,
+  thead.table-success th,
+  thead.table-light th,
+  thead.table-primary th {
+    background-color: var(--bg-table-head) !important;
+    color: var(--text-primary) !important;
+    font-size: 0.6875rem;        /* 11px */
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-color: var(--border-subtle) !important;
+  }
+  .table tfoot td,
+  .table tfoot th {
+    background-color: var(--bg-table-head) !important;
+    color: var(--text-primary) !important;
+    font-weight: 700;
+  }
+  .table td { font-variant-numeric: tabular-nums; }
+  .table td.text-end,
+  .table th.text-end { font-family: var(--font-mono); }
+  /* Text helpers inside the light table rows stay dark */
+  .table tbody .text-dark,
+  .table tbody .text-black,
+  .table tbody .text-body { color: var(--text-table) !important; }
+  .table tbody .text-muted,
+  .table tbody .text-secondary { color: var(--text-table-secondary) !important; }
+  .table tbody .text-success { color: #15803D !important; }
+  .table tbody .text-danger { color: #C1121F !important; }
+  .table tbody .text-primary { color: var(--total-text) !important; }
+  .table tbody .text-warning { color: var(--amber-text) !important; }
+  .table-warning { --bs-table-bg: #FDE7A9 !important; --bs-table-color: var(--text-table) !important; }
+  .table-success { --bs-table-bg: #C8EBD6 !important; --bs-table-color: var(--text-table) !important; }
+  .table-danger { --bs-table-bg: #F8D0D3 !important; --bs-table-color: var(--text-table) !important; }
+  .table-responsive { border-radius: 0.75rem; }
+
+  /* ---------------- Buttons ---------------- */
+  .btn {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-radius: 0.5rem;
+  }
+  .btn-sm { font-size: 0.75rem; }
+  .btn-lg { font-size: 0.95rem; }
+  .btn-primary,
+  .btn-info {
+    background-color: var(--accent-primary) !important;
+    border-color: var(--accent-primary) !important;
+    color: #fff !important;
+  }
+  .btn-primary:hover,
+  .btn-info:hover { background-color: var(--accent-primary-hover) !important; border-color: var(--accent-primary-hover) !important; }
+  .btn-danger { background-color: var(--danger-bg) !important; border-color: var(--danger-bg) !important; }
+  .btn-secondary,
+  .btn-dark,
+  .btn-light {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid var(--border-strong) !important;
+    color: var(--text-primary) !important;
+  }
+  .btn-secondary:hover,
+  .btn-dark:hover,
+  .btn-light:hover { background-color: rgba(255, 255, 255, 0.16) !important; }
+  .btn-outline-primary,
+  .btn-outline-info,
+  .btn-outline-secondary,
+  .btn-outline-dark,
+  .btn-outline-light {
+    color: var(--text-primary) !important;
+    border-color: var(--border-strong) !important;
+    background-color: transparent;
+  }
+  .btn-outline-primary:hover,
+  .btn-outline-info:hover,
+  .btn-outline-secondary:hover,
+  .btn-outline-dark:hover,
+  .btn-outline-light:hover { background-color: rgba(255, 255, 255, 0.1) !important; }
+  .btn-outline-success { color: #6EE7A8 !important; border-color: rgba(110, 231, 168, 0.5) !important; }
+  .btn-outline-danger { color: var(--danger-text) !important; border-color: rgba(255, 138, 147, 0.5) !important; }
+  .btn-link { color: var(--accent-soft-text); }
+  .table .btn-link { color: var(--total-text); }
+
+  /* Badges */
+  .badge { font-weight: 600; letter-spacing: 0.02em; }
+  .badge.bg-light,
+  .badge.bg-secondary { background-color: var(--accent-soft) !important; color: var(--accent-soft-text) !important; }
+
+  /* Alerts keep their meaning, softened for the blue page */
+  .alert { border-radius: 0.75rem; font-size: 0.8125rem; }
+
+  /* Nav tabs / pills */
+  .nav-tabs { border-color: var(--border-subtle); }
+  .nav-tabs .nav-link,
+  .nav-pills .nav-link { color: var(--text-secondary); font-size: 0.8125rem; font-weight: 500; }
+  .nav-tabs .nav-link.active,
+  .nav-pills .nav-link.active {
+    background-color: var(--bg-card) !important;
+    color: #fff !important;
+    border-color: var(--border-subtle) var(--border-subtle) transparent !important;
+  }
+  .page-link { background-color: var(--bg-card); color: var(--text-primary); border-color: var(--border-subtle); }
+  .page-item.active .page-link { background-color: var(--accent-primary); border-color: var(--accent-primary); }
+
+  /* ---------------- Billing / New Bills screens ---------------- */
+  .center-form { background-color: var(--bg-card) !important; border: 1px solid var(--border-subtle); box-shadow: var(--shadow-card); }
+  .left-sidebar,
+  .right-sidebar,
+  .nsb-sidebar {
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border-subtle) !important;
+    box-shadow: var(--shadow-card) !important;
+  }
+  /* Printed / Unprinted list rows */
+  .left-sidebar li > button,
+  .right-sidebar li > button,
+  .nsb-sidebar button.jd-mono {
+    background-color: var(--bg-card-subtle) !important;
+    border: 1px solid var(--border-subtle) !important;
+    color: var(--text-primary) !important;
+    border-radius: 0.75rem !important;
+  }
+  .left-sidebar li > button:hover,
+  .right-sidebar li > button:hover,
+  .nsb-sidebar button.jd-mono:hover { background-color: #1A6893 !important; }
+  .left-sidebar li > button span,
+  .right-sidebar li > button span { color: var(--text-primary) !important; }
+  .left-sidebar li > button[class*="border-blue"],
+  .left-sidebar li > button[class*="border-blue"] span,
+  .right-sidebar li > button[class*="border-blue"],
+  .right-sidebar li > button[class*="border-blue"] span {
+    background-color: var(--bg-table-selected) !important;
+    color: var(--text-table) !important;
+  }
+
+
+  /* ---------------------------------------------------------------
+     Inline colours written directly in the pages (style="...").
+     Screen only, so printed bills (own documents) never change.
+     --------------------------------------------------------------- */
+  /* White / light grey boxes -> sea-blue panels */
+  [style*="background-color: rgb(255, 255, 255)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(255, 255, 255)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(248, 249, 250)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(248, 249, 250)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(249, 249, 249)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(249, 249, 249)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(245, 245, 245)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(245, 245, 245)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(244, 246, 249)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(244, 246, 249)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(242, 242, 242)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(242, 242, 242)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(241, 241, 241)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(241, 241, 241)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(240, 240, 240)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(240, 240, 240)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(238, 238, 238)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(238, 238, 238)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(233, 236, 239)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(233, 236, 239)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(245, 250, 251)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(245, 250, 251)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(232, 245, 233)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(232, 245, 233)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(249, 251, 231)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(249, 251, 231)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(232, 240, 254)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(232, 240, 254)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(240, 248, 255)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(240, 248, 255)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(236, 253, 245)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(236, 253, 245)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(243, 244, 246)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(243, 244, 246)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: white"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: white"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img) {
+    background: var(--bg-card) !important;
+    color: var(--text-primary);
+    border-color: var(--border-subtle) !important;
+  }
+  /* Old navy / black / grey panels -> sea-blue panels */
+  [style*="background-color: rgb(17, 20, 57)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(17, 20, 57)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(13, 13, 77)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(13, 13, 77)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(9, 29, 61)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(9, 29, 61)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(17, 34, 64)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(17, 34, 64)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(17, 24, 39)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(17, 24, 39)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(31, 41, 55)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(31, 41, 55)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(0, 31, 63)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(0, 31, 63)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(10, 25, 47)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(10, 25, 47)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(2, 6, 23)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(2, 6, 23)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(15, 23, 42)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(15, 23, 42)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(30, 41, 59)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(30, 41, 59)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(33, 37, 41)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(33, 37, 41)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(52, 58, 64)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(52, 58, 64)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(51, 51, 51)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(51, 51, 51)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(0, 0, 0)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(0, 0, 0)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: black"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: black"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img) {
+    background: var(--bg-card) !important;
+    border-color: var(--border-subtle) !important;
+  }
+  /* Green table headers and header bars -> sea-blue table head */
+  [style*="background-color: rgb(27, 94, 32)"]:not(button):not(.btn),
+  [style*="background: rgb(27, 94, 32)"]:not(button):not(.btn),
+  [style*="background-color: rgb(46, 125, 50)"]:not(button):not(.btn),
+  [style*="background: rgb(46, 125, 50)"]:not(button):not(.btn),
+  [style*="background-color: rgb(0, 102, 0)"]:not(button):not(.btn),
+  [style*="background: rgb(0, 102, 0)"]:not(button):not(.btn),
+  [style*="background-color: rgb(0, 77, 0)"]:not(button):not(.btn),
+  [style*="background: rgb(0, 77, 0)"]:not(button):not(.btn),
+  [style*="background-color: rgb(40, 167, 69)"]:not(button):not(.btn),
+  [style*="background: rgb(40, 167, 69)"]:not(button):not(.btn),
+  [style*="background-color: rgb(25, 135, 84)"]:not(button):not(.btn),
+  [style*="background: rgb(25, 135, 84)"]:not(button):not(.btn),
+  [style*="background-color: rgb(0, 100, 0)"]:not(button):not(.btn),
+  [style*="background: rgb(0, 100, 0)"]:not(button):not(.btn),
+  [style*="background-color: rgb(56, 142, 60)"]:not(button):not(.btn),
+  [style*="background: rgb(56, 142, 60)"]:not(button):not(.btn),
+  [style*="background-color: rgb(67, 160, 71)"]:not(button):not(.btn),
+  [style*="background: rgb(67, 160, 71)"]:not(button):not(.btn) {
+    background: var(--bg-table-head) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-subtle) !important;
+  }
+  /* Dark text that sat on white -> light text (not inside light table rows / inputs) */
+  [style^="color: rgb(0, 0, 0)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(0, 0, 0)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(33, 37, 41)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(33, 37, 41)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(51, 51, 51)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(51, 51, 51)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(55, 65, 81)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(55, 65, 81)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(31, 41, 55)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(31, 41, 55)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(17, 24, 39)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(17, 24, 39)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(73, 80, 87)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(73, 80, 87)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(52, 58, 64)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(52, 58, 64)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(68, 68, 68)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(68, 68, 68)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(34, 34, 34)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(34, 34, 34)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(26, 32, 44)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(26, 32, 44)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(17, 17, 17)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(17, 17, 17)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(27, 94, 32)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(27, 94, 32)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(0, 77, 0)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(0, 77, 0)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(46, 125, 50)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(46, 125, 50)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(10, 61, 98)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(10, 61, 98)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(29, 53, 87)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(29, 53, 87)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(0, 51, 102)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(0, 51, 102)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: black"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: black"]:not(td):not(td *):not(input):not(select):not(option):not(.btn) {
+    color: var(--text-primary) !important;
+  }
+  [style^="color: rgb(108, 117, 125)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(108, 117, 125)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(107, 114, 128)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(107, 114, 128)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(75, 85, 99)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(75, 85, 99)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(156, 163, 175)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(156, 163, 175)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(102, 102, 102)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(102, 102, 102)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(119, 119, 119)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(119, 119, 119)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(136, 136, 136)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(136, 136, 136)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: rgb(85, 85, 85)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: rgb(85, 85, 85)"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: gray"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: gray"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style^="color: grey"]:not(td):not(td *):not(input):not(select):not(option):not(.btn),
+  [style*=" color: grey"]:not(td):not(td *):not(input):not(select):not(option):not(.btn) {
+    color: var(--text-muted) !important;
+  }
+  /* Light table cells written inline stay ice-blue */
+  td[style*="background-color: rgb(255, 255, 255)"],
+  td[style*="background: rgb(255, 255, 255)"],
+  td[style*="background-color: rgb(248, 249, 250)"],
+  td[style*="background: rgb(248, 249, 250)"],
+  td[style*="background-color: rgb(249, 249, 249)"],
+  td[style*="background: rgb(249, 249, 249)"],
+  td[style*="background-color: rgb(245, 245, 245)"],
+  td[style*="background: rgb(245, 245, 245)"],
+  td[style*="background-color: rgb(244, 246, 249)"],
+  td[style*="background: rgb(244, 246, 249)"],
+  td[style*="background-color: rgb(242, 242, 242)"],
+  td[style*="background: rgb(242, 242, 242)"],
+  td[style*="background-color: rgb(241, 241, 241)"],
+  td[style*="background: rgb(241, 241, 241)"],
+  td[style*="background-color: rgb(240, 240, 240)"],
+  td[style*="background: rgb(240, 240, 240)"],
+  td[style*="background-color: rgb(238, 238, 238)"],
+  td[style*="background: rgb(238, 238, 238)"],
+  td[style*="background-color: rgb(233, 236, 239)"],
+  td[style*="background: rgb(233, 236, 239)"],
+  td[style*="background-color: rgb(245, 250, 251)"],
+  td[style*="background: rgb(245, 250, 251)"],
+  td[style*="background-color: rgb(232, 245, 233)"],
+  td[style*="background: rgb(232, 245, 233)"],
+  td[style*="background-color: rgb(249, 251, 231)"],
+  td[style*="background: rgb(249, 251, 231)"],
+  td[style*="background-color: rgb(232, 240, 254)"],
+  td[style*="background: rgb(232, 240, 254)"],
+  td[style*="background-color: rgb(240, 248, 255)"],
+  td[style*="background: rgb(240, 248, 255)"],
+  td[style*="background-color: rgb(236, 253, 245)"],
+  td[style*="background: rgb(236, 253, 245)"],
+  td[style*="background-color: rgb(243, 244, 246)"],
+  td[style*="background: rgb(243, 244, 246)"],
+  td[style*="background-color: white"],
+  td[style*="background: white"] {
+    background: var(--bg-table-row-odd) !important;
+    color: var(--text-table);
+  }
+  /* Bootstrap dark helpers */
+  .bg-dark,
+  .bg-secondary:not(.badge) { background-color: var(--bg-card-subtle) !important; color: var(--text-primary) !important; }
+  .bg-success:not(.badge) { background-color: var(--bg-table-head) !important; }
+  .bg-primary:not(.badge) { background-color: var(--accent-primary) !important; }
+  .table-dark,
+  .table-success,
+  thead.table-success,
+  thead.table-dark { --bs-table-bg: var(--bg-table-head); --bs-table-color: var(--text-primary); }
+
+  /* More light greys used as page / panel backgrounds */
+  [style*="background-color: rgb(244, 247, 246)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(244, 247, 246)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(250, 250, 250)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(250, 250, 250)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(253, 253, 253)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(253, 253, 253)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(247, 247, 247)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(247, 247, 247)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(246, 246, 246)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(246, 246, 246)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(248, 248, 248)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(248, 248, 248)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background-color: rgb(234, 241, 236)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img),
+  [style*="background: rgb(234, 241, 236)"]:not(td):not(th):not(tr):not(tbody):not(thead):not(input):not(select):not(textarea):not(option):not(button):not(.btn):not(img) {
+    background: var(--bg-card) !important;
+    color: var(--text-primary);
+    border-color: var(--border-subtle) !important;
+  }
+  /* Master Files button while its menu is open */
+  .navbar .btn.show,
+  .navbar .dropdown-toggle.show,
+  .navbar .btn:active {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    color: #fff !important;
+    border-color: var(--border-strong) !important;
+  }
+}
 }

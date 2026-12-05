@@ -35,17 +35,19 @@ const emptyWorker = { name: '', phone: '', nic: '', address: '', job_role: '', d
 
 const styles = `
     .accounts-modal .table thead th, .accounts-modal .table thead th * {
-        --bs-table-color:#ffffff; --bs-table-bg:#1b5e20;
-        background-color:#1b5e20 !important; color:#ffffff !important; white-space:nowrap;
+        --bs-table-color:#F2FAFD; --bs-table-bg:var(--bg-table-head, #114B6B);
+        background-color:var(--bg-table-head, #114B6B) !important; color:#F2FAFD !important; white-space:nowrap;
     }
-    .accounts-modal .pick-card { border:2px solid #1b5e20; border-radius:12px; padding:28px 16px; text-align:center;
-        background:#fff; cursor:pointer; transition:transform .1s, box-shadow .1s; width:100%; }
-    .accounts-modal .pick-card:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.15); }
-    .accounts-modal .pick-card .material-icons { font-size:48px; color:#1b5e20; }
+    .accounts-modal .pick-card { border:1px solid var(--border-strong, rgba(144,224,239,.36)); border-radius:12px; padding:28px 16px; text-align:center;
+        background:var(--bg-card-subtle, #145376); color:#F2FAFD; cursor:pointer; transition:transform .1s, box-shadow .1s, background-color .1s; width:100%; }
+    .accounts-modal .pick-card:hover { transform:translateY(-2px); background:#1A6893; box-shadow:0 8px 20px -4px rgba(5,25,38,.32); }
+    .accounts-modal .pick-card .material-icons { font-size:48px; color:#7CE2F7; }
+    .accounts-modal .pick-card * { color:inherit; }
+    .accounts-modal .pick-card .text-muted, .accounts-modal .pick-card small { color:#98C7DF !important; }
     .accounts-modal .clickable { cursor:pointer; }
-    .accounts-modal .clickable:hover td { background:#e8f5e9 !important; }
-    .accounts-modal .bill-card { border:1px solid #c8e6c9; border-radius:10px; margin-bottom:14px; overflow:hidden; background:#fff; }
-    .accounts-modal .bill-card .bill-head { background:#e8f5e9; padding:8px 12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-weight:600; }
+    .accounts-modal .clickable:hover td { background:var(--bg-table-hover, #BCE0F2) !important; }
+    .accounts-modal .bill-card { border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:10px; margin-bottom:14px; overflow:hidden; background:var(--bg-card-subtle, #145376); }
+    .accounts-modal .bill-card .bill-head { background:var(--bg-header-elevated, #0E4766); color:#F2FAFD; padding:8px 12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-weight:600; }
 `;
 
 export default function AccountsModal({ isOpen, onClose }) {

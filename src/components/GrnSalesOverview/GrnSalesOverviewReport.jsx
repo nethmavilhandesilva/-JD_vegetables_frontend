@@ -159,14 +159,14 @@ const GrnSalesOverviewReport = ({ isOpen, onClose }) => {
                   font-size: 11px; 
                   line-height: 1.3;
                   margin: 15px;
-                  background: var(--jd-page-bg);
+                  background-color: #99ff99;
               }
               .header { 
                   text-align: center; 
                   margin-bottom: 20px;
                   border-bottom: 2px solid #333;
                   padding-bottom: 10px;
-                  background-color: var(--jd-bar);
+                  background-color: #004d00;
                   color: white;
                   padding: 15px;
                   border-radius: 5px;
@@ -483,7 +483,7 @@ const GrnSalesOverviewReport = ({ isOpen, onClose }) => {
                       box-shadow: none !important; 
                     }
                     .modal-body { 
-                      background: var(--jd-page-bg) !important;
+                      background-color: #99ff99 !important;
                       padding: 0 !important;
                     }
                     .card {
@@ -491,7 +491,7 @@ const GrnSalesOverviewReport = ({ isOpen, onClose }) => {
                       box-shadow: none !important;
                     }
                     .card-header {
-                      background-color: var(--jd-bar) !important;
+                      background-color: #004d00 !important;
                       color: white !important;
                     }
                     table {

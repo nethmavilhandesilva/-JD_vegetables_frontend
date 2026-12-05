@@ -1,15 +1,16 @@
 /* Login page – fresh produce stock system theme (scoped under .lp-) */
 .lp-root {
-  --lp-green-900: #0f3d1e;
-  --lp-green-700: #1b6b35;
-  --lp-green-500: #2f9e4f;
-  --lp-green-100: #e5f5ea;
+  /* Oceanic Depth colours (names kept so the rest of the file is unchanged) */
+  --lp-green-900: #092E44;
+  --lp-green-700: #114B6B;
+  --lp-green-500: #0096C7;
+  --lp-green-100: #DCEFF8;
   --lp-orange: #f28c28;
   --lp-yellow: #ffcf3f;
   --lp-red: #e0453a;
-  --lp-ink: #1d2b22;
-  --lp-muted: #5f7266;
-  --lp-border: #d9e6dd;
+  --lp-ink: #08273A;
+  --lp-muted: #466E85;
+  --lp-border: #BCE0F2;
 
   position: fixed;
   inset: 0;
@@ -18,7 +19,7 @@
   background:
     radial-gradient(circle at 12% 18%, rgba(255, 207, 63, 0.18), transparent 40%),
     radial-gradient(circle at 88% 82%, rgba(242, 140, 40, 0.18), transparent 45%),
-    linear-gradient(160deg, #134d27 0%, #0f3d1e 55%, #0b2e17 100%);
+    linear-gradient(160deg, #175E85 0%, #124E70 55%, #092E44 100%);
   color: var(--lp-ink);
   display: flex;
   align-items: center;
@@ -78,7 +79,7 @@
   padding: 44px 40px;
   color: #fff;
   background:
-    linear-gradient(180deg, rgba(15, 61, 30, 0.2), rgba(15, 61, 30, 0.85)),
+    linear-gradient(180deg, rgba(9, 46, 68, 0.2), rgba(9, 46, 68, 0.85)),
     linear-gradient(135deg, var(--lp-green-500), var(--lp-green-700));
   display: flex;
   flex-direction: column;
@@ -239,7 +240,7 @@
   display: block;
   font-size: 13px;
   font-weight: 700;
-  color: #34463a;
+  color: #28526B;
   margin-bottom: 7px;
 }
 .lp-input-wrap {
@@ -261,14 +262,14 @@
   color: var(--lp-ink);
   border: 1.5px solid var(--lp-border);
   border-radius: 12px;
-  background: #f6faf7;
+  background: #DCEFF8;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
 .lp-input:focus {
   border-color: var(--lp-green-500);
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(47, 158, 79, 0.15);
+  box-shadow: 0 0 0 4px rgba(72, 202, 228, 0.15);
 }
 .lp-input.has-toggle {
   padding-right: 72px;
@@ -338,7 +339,7 @@
 }
 .lp-submit:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(27, 107, 53, 0.35);
+  box-shadow: 0 8px 20px rgba(5, 25, 38, 0.35);
 }
 .lp-submit:disabled {
   opacity: 0.7;
@@ -523,7 +524,7 @@
   background:
     radial-gradient(circle at 15% 20%, rgba(255, 207, 63, 0.16), transparent 42%),
     radial-gradient(circle at 85% 85%, rgba(242, 140, 40, 0.16), transparent 45%),
-    linear-gradient(150deg, #165a2d 0%, #0f3d1e 55%, #0a2914 100%);
+    linear-gradient(150deg, #175E85 0%, #124E70 55%, #092E44 100%);
 }
 .lp-bg-orb {
   position: fixed;
@@ -556,7 +557,7 @@
   overflow: hidden;
   background:
     radial-gradient(circle at 50% 62%, rgba(255, 214, 102, 0.28), transparent 52%),
-    linear-gradient(165deg, #2f9e4f 0%, #1b6b35 55%, #134d27 100%);
+    linear-gradient(165deg, #1A6893 0%, #175E85 55%, #114B6B 100%);
 }
 .lp-v2 .lp-brand::after {
   /* soft leaf texture */
@@ -687,7 +688,7 @@
   white-space: nowrap;
   font-size: 12px;
   font-weight: 800;
-  color: #1b5e20;
+  color: #02689C;
   background: #fffdf6;
   padding: 4px 10px;
   border-radius: 999px;
@@ -841,7 +842,7 @@
   overflow: hidden;
   padding: 15px;
   font-size: 16px;
-  box-shadow: 0 10px 22px rgba(27, 107, 53, 0.3);
+  box-shadow: 0 10px 22px rgba(5, 25, 38, 0.3);
 }
 .lp-v2 .lp-submit::before {
   /* shine sweep */

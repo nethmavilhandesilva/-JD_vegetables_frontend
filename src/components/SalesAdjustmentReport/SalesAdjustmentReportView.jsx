@@ -138,7 +138,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 marginBottom: '20px',
-                background: 'linear-gradient(90deg, #0a2742, #12528a)',
+                background: 'linear-gradient(90deg, #092E44, #0E4766)',
                 color: 'white',
                 padding: '15px 20px',
                 borderRadius: '8px',

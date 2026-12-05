@@ -82,7 +82,7 @@ const CommissionPage = () => {
             {/* Main Content */}
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px' }}>
                 <div style={{ backgroundColor: '#fff', padding: '30px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
-                    <h1 style={{ color: '#0a2742' }}>{tr('💲 Commission Management Dashboard', '💲කමිෂන් කළමනාකරණ මූල පුවරුව')}</h1>
+                    <h1 style={{ color: '#F2FAFD' }}>{tr('💲 Commission Management Dashboard', '💲කමිෂන් කළමනාකරණ මූල පුවරුව')}</h1>
 
                     <div id="commission-form-section" style={{ border: '2px solid #004d00', padding: '25px', borderRadius: '10px', margin: '20px 0', backgroundColor: '#f9f9f9' }}>
                         {!loadingSuppliers && (
