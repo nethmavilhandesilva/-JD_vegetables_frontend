@@ -838,11 +838,13 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
                                 </button>
                             ))}
                         </div>
-                        <div style={{ color: 'red', fontWeight: 'bold', fontSize: '1.35rem', whiteSpace: 'nowrap' }}>
-                            {tr('Bill No:', 'බිල් අං:')} {editingBill ? editingBill.bill_no : tr('New', 'නව')}
+                        <div className="se-billno">
+                            <span className="se-billno-label">{tr('Bill No:', 'බිල් අං:')}</span>
+                            <span className="se-billno-val jd-mono">{editingBill ? editingBill.bill_no : tr('New', 'නව')}</span>
                         </div>
-                        <div style={{ color: 'red', fontWeight: 'bold', fontSize: '1.15rem', whiteSpace: 'nowrap' }}>
-                            {tr("Today's Bills:", 'අද බිල්පත්:')} Rs. {money(todayTotal)}
+                        <div className="se-total-box" style={{ marginLeft: 0, padding: '6px 14px' }}>
+                            <span className="se-total-label">{tr("Today's Bills:", 'අද බිල්පත්:')}</span>
+                            <span className="se-total-val jd-mono" style={{ fontSize: 18 }}>Rs. {money(todayTotal)}</span>
                         </div>
                         {/* Credit / Cash: chosen for this bill (Credit by default) */}
                         <div style={{ display: 'flex', gap: 6 }}>

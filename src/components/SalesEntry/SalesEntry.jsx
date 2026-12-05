@@ -207,8 +207,14 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
             if (!groups[groupKey]) groups[groupKey] = {
                 customerCode: sale.customer_code,
                 billNo: sale.bill_no,
-                displayText: sale.customer_code
+                displayText: sale.customer_code,
+                total: 0,
+                latest: null
             };
+            const g = groups[groupKey];
+            g.total += parseFloat(sale.total) || 0;   // shown on the card
+            const t = sale.updated_at || sale.created_at;
+            if (t && (!g.latest || t > g.latest)) g.latest = t;
         });
         return groups;
     };
@@ -218,8 +224,11 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
             const customerCode = sale.customer_code;
             const saleTimestamp = new Date(sale.timestamp || sale.created_at || sale.date || sale.id);
             if (!customerMap[customerCode] || saleTimestamp > new Date(customerMap[customerCode].latestTimestamp)) {
-                customerMap[customerCode] = { customerCode, latestTimestamp: sale.timestamp || sale.created_at || sale.date || sale.id, originalItem: customerCode };
+                customerMap[customerCode] = { customerCode, latestTimestamp: sale.timestamp || sale.created_at || sale.date || sale.id, originalItem: customerCode,
+                    count: customerMap[customerCode]?.count || 0, total: customerMap[customerCode]?.total || 0 };
             }
+            customerMap[customerCode].count += 1;                                  // "n items" on the card
+            customerMap[customerCode].total += parseFloat(sale.total) || 0;        // pending amount
         });
         return customerMap;
     };
@@ -248,50 +257,57 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
     const displayItems = type === "printed" ? filteredPrintedGroups : filteredUnprintedCustomers;
     const isSelected = (item) => type === "printed" ? selectedPrintedCustomer === `${item.customerCode}-${item.billNo}` : selectedUnprintedCustomer === item.customerCode;
 
+    // Time of a bill for its card, e.g. "04:12 PM"
+    const timeOf = (t) => {
+        if (!t) return '';
+        const d = new Date(String(t).replace(' ', 'T'));
+        return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    };
+
     return (
-        <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black" style={{ backgroundColor: "var(--jd-panel)", maxHeight: "80.5vh", overflowY: "auto" }}>
-            <div style={{ backgroundColor: "var(--jd-panel-head)" }} className="p-1 rounded-t-xl">
-                <div className="flex items-center justify-center gap-2 mb-1">
-                    <h2 className="font-bold text-white whitespace-nowrap" style={{ fontSize: '14px' }}>
-                        {type === "printed" ? tr('Printed', 'මුද්‍රණය කළ') : tr('Unprinted', 'මුද්‍රණය නොකළ')}
-                    </h2>
-
-                    {/* Only show the checkbox for the "printed" column */}
-                    {type === "printed" && (
-                        <div onClick={() => toggleCashFilter()} className="cursor-pointer transition-all border border-white rounded" style={{ width: '18px', height: '18px', backgroundColor: isCashFilterActive ? '#2563eb' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: '90px', marginTop: '-22px' }}>
-                            {isCashFilterActive && <span style={{ color: 'white', fontSize: '12px', fontWeight: 'bold' }}>✓</span>}
-                        </div>
-                    )}
+        <div className="se-side">
+            <div className="se-side-head">
+                <div className="se-side-title">
+                    {/* Printed: tick to show only cash bills */}
+                    {type === "printed" ? (
+                        <button type="button" onClick={() => toggleCashFilter()} className={`se-side-check ${isCashFilterActive ? 'is-on' : ''}`}
+                            aria-pressed={isCashFilterActive} title={tr('Show only cash bills', 'මුදල් බිල්පත් පමණක් පෙන්වන්න')}>
+                            {isCashFilterActive && '✓'}
+                        </button>
+                    ) : <span className="se-side-dot" />}
+                    <h2>{type === "printed" ? tr('Printed', 'මුද්‍රණය කළ') : tr('Unprinted', 'මුද්‍රණය නොකළ')}</h2>
+                    <span className="se-side-count">{displayItems.length}</span>
                 </div>
-
-                <input
-                    type="search"
-                    // Not a login field: stop the browser / password managers filling saved
-                    // usernames or passwords in here. It stays read-only until it is focused,
-                    // which is when browsers decide whether to autofill.
-                    name={`sidebar-search-${type}`}
-                    id={`sidebar-search-${type}`}
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    data-bwignore="true"
-                    data-form-type="other"
-                    readOnly
-                    onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
-                    onBlur={(e) => e.currentTarget.setAttribute('readonly', '')}
-                    placeholder={type === "printed" ? tr('Search bill no / code...', 'සෙවීම බිල්පත් අංකය/කේතය...') : tr('Search customer code...', 'සෙවීම ගනුදෙනු කේතය...')}
-                    value={searchQuery}
-                    onChange={(e) => onSearchChange(e.target.value.toUpperCase())}
-                    className="px-4 py-0.5 border rounded-xl focus:ring-2 focus:ring-blue-300 uppercase block mx-auto"
-                    style={{ width: '169px' }}
-                />
+                <div className="se-side-search-wrap">
+                    <svg className="se-side-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                    <input
+                        type="search"
+                        // Not a login field: stop the browser / password managers filling saved
+                        // usernames or passwords in here. It stays read-only until it is focused,
+                        // which is when browsers decide whether to autofill.
+                        name={`sidebar-search-${type}`}
+                        id={`sidebar-search-${type}`}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        data-lpignore="true"
+                        data-1p-ignore="true"
+                        data-bwignore="true"
+                        data-form-type="other"
+                        readOnly
+                        onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                        onBlur={(e) => e.currentTarget.setAttribute('readonly', '')}
+                        placeholder={type === "printed" ? tr('Search bill no / code...', 'සෙවීම බිල්පත් අංකය/කේතය...') : tr('Search customer code...', 'සෙවීම ගනුදෙනු කේතය...')}
+                        value={searchQuery}
+                        onChange={(e) => onSearchChange(e.target.value.toUpperCase())}
+                        className="se-side-search uppercase"
+                    />
+                </div>
             </div>
-            <div className="py-1">
-                {displayItems.length === 0 ? (<p className="p-2 text-center text-xs" style={{ color: '#dbeafe' }}>{tr('No records.', 'වාර්තා නොමැත.')}</p>) : (
-                    <ul className="flex flex-col px-1">
+            <div className="se-side-list">
+                {displayItems.length === 0 ? (<p className="se-side-empty">{tr('No records.', 'වාර්තා නොමැත.')}</p>) : (
+                    <ul>
                         {displayItems.map((item) => {
                             const customerCode = item.customerCode;
                             // Printed: customer_code-bill_no; unprinted: customer_code
@@ -301,23 +317,36 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                 ? allSales.filter(s => s.customer_code === item.customerCode && s.bill_no === item.billNo)
                                 : allSales.filter(s => s.customer_code === item.customerCode && (s.bill_printed === 'N' || !s.bill_printed || s.bill_printed === '')));
                             const isItemSelected = isSelected(item);
-                            // Remove the total amount from button text
                             const buttonText = displayText.replace(/\n/g, ' ');
 
                             return (
-                                <li key={type === "printed" ? `${item.customerCode}-${item.billNo}` : item.customerCode} className="flex">
+                                <li key={type === "printed" ? `${item.customerCode}-${item.billNo}` : item.customerCode}>
                                     <button
+                                        type="button"
                                         onClick={() => handleCustomerClick(type, customerCode, item.billNo || null, billSalesFor())}
-                                        className={`py-1 mb-2 rounded-xl border ${isItemSelected ? "border-blue-600" : "bg-gray-50 hover:bg-gray-100 border-gray-200"}`}
-                                        style={isItemSelected ? { backgroundColor: '#93C5FD', paddingLeft: '05px', width: '280px', textAlign: 'left' } : { paddingLeft: '1px', width: '280px', textAlign: 'left' }}
+                                        className={`se-side-item ${isItemSelected ? 'is-selected' : ''}`}
+                                        title={buttonText}
                                     >
-                                        <span
-                                            style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'inherit', width: '100%' }}
-                                            className={`jd-mono font-semibold ${isItemSelected ? 'text-black' : 'text-gray-700'}`}
-                                            title={buttonText}
-                                        >
-                                            {buttonText}
-                                        </span>
+                                        {type === "printed" ? (
+                                            <>
+                                                <span className="se-side-item-main">
+                                                    <span className="se-side-code jd-mono">{buttonText}</span>
+                                                    <span className="se-side-time">{timeOf(item.latest)}</span>
+                                                </span>
+                                                <span className="se-side-amt jd-mono">Rs.{formatDecimal(item.total)}</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="se-side-item-row">
+                                                    <span className="se-side-code">{buttonText}</span>
+                                                    <span className="se-side-pill">{item.count} {item.count === 1 ? tr('item', 'අයිතමය') : tr('items', 'අයිතම')}</span>
+                                                </span>
+                                                <span className="se-side-item-row se-side-pending">
+                                                    <span>{tr('Pending:', 'ඉතිරි:')}</span>
+                                                    <span className="se-side-amt jd-mono">Rs. {formatDecimal(item.total)}</span>
+                                                </span>
+                                            </>
+                                        )}
                                     </button>
                                 </li>
                             );
@@ -357,61 +386,17 @@ const ItemSummary = ({ sales }) => {
 
     const items = Object.entries(summary);
 
-    const rows = [];
-    for (let i = 0; i < items.length; i += 3) {
-        rows.push(items.slice(i, i + 3));
-    }
-
     return (
-        <div style={{
-            width: '100%',
-            backgroundColor: '#ffffff',
-            color: '#000000',
-            fontFamily: "'Segoe UI', Tahoma",
-            marginTop: '10px'
-        }}>
-            <div style={{
-                textAlign: 'center',
-                marginBottom: '10px'
-            }}>
-                <span style={{ fontSize: '18px', fontWeight: '800' }}>Item Summary</span>
+        <div className="se-card se-items-card">
+            <div className="se-items-title">Item Summary</div>
+            <div className="se-items-grid">
+                {items.map(([itemName, data]) => (
+                    <div key={itemName} className="se-item-chip" title={itemName}>
+                        <span className="se-item-name">{itemName}</span>
+                        <span className="se-item-qty jd-mono">{formatWeight(data.totalWeight)}kg / {formatPacks(data.totalPacks)}p</span>
+                    </div>
+                ))}
             </div>
-
-            {rows.map((row, rowIndex) => (
-                <div
-                    key={rowIndex}
-                    style={{
-                        display: 'flex',
-                        gap: '10px',
-                        marginBottom: '5px',
-                        backgroundColor: '#ffffff'
-                    }}
-                >
-                    {row.map(([itemName, data]) => (
-                        <div key={itemName} style={{ flex: 1 }}>
-
-                            {/* Compact format */}
-                            <span style={{
-                                fontSize: '16px',
-                                fontWeight: '700',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                display: 'block'
-                            }}>
-                                {itemName}: {formatWeight(data.totalWeight)}kg/{formatPacks(data.totalPacks)}p
-                            </span>
-
-                        </div>
-                    ))}
-
-                    {row.length < 3 &&
-                        Array.from({ length: 3 - row.length }).map((_, idx) => (
-                            <div key={idx} style={{ flex: 1 }} />
-                        ))
-                    }
-                </div>
-            ))}
         </div>
     );
 };
@@ -436,26 +421,23 @@ const SalesSummaryFooter = ({ sales, formatDecimal }) => {
     const finalPayable = totals.billTotal + totals.totalBagPrice + totals.totalKuliya;
 
     return (
-        <div className="sales-totals-bar flex flex-row flex-nowrap items-center justify-between w-full p-2 mt-2 rounded-xl border-2 border-blue-500 bg-gray-900 text-white font-bold shadow-lg overflow-hidden">
-            <div className="flex items-center gap-4 px-3 border-r border-gray-700 flex-1 justify-center">
-                <span className="text-gray-400 uppercase text-[10px] whitespace-nowrap">{tr('Total:', 'එකතුව:')}</span>
-                <span className="text-white text-sm whitespace-nowrap" style={{ marginLeft: '6px' }}>
-                    {formatDecimal(totals.billTotal)}
-                </span>
-
+        <div className="sales-totals-bar se-stats">
+            <div className="se-stat">
+                <span className="se-stat-label">{tr('Total:', 'එකතුව:')}</span>
+                <span className="se-stat-val jd-mono">{formatDecimal(totals.billTotal)}</span>
             </div>
-            <div className="flex items-center gap-2 px-3 border-r border-gray-700 flex-1 justify-center" style={{ marginLeft: '20px', transform: 'translateY(-24px)' }}>
-                <span className="text-gray-400 uppercase text-[10px] whitespace-nowrap" style={{ marginLeft: '140px' }}>{tr('Bag Price:', 'බෑග් මිල:')}</span>
-                <span className="text-white text-sm whitespace-nowrap" style={{ marginLeft: '6px' }}>{formatDecimal(totals.totalBagPrice)}</span>
+            <div className="se-stat">
+                <span className="se-stat-label">{tr('Bag Price:', 'බෑග් මිල:')}</span>
+                <span className="se-stat-val jd-mono">{formatDecimal(totals.totalBagPrice)}</span>
             </div>
-            <div className="flex flex-row items-center whitespace-nowrap px-4 border-r border-gray-700 h-full ml-auto" style={{ transform: 'translateY(-48px)' }}>
-                <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '310px' }}>{tr('Laborer:', 'කාම්කරු:')}</span>
-                <span className="font-bold text-sm" style={{ marginLeft: '6px' }}>0</span>
+            <div className="se-stat">
+                <span className="se-stat-label">{tr('Laborer:', 'කාම්කරු:')}</span>
+                <span className="se-stat-val jd-mono">0</span>
             </div>
-            <div className="flex flex-row items-center whitespace-nowrap px-4 border-r border-gray-700 h-full ml-auto" style={{ transform: 'translateY(-72px)' }}>
-                <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '480px' }}>{tr('Payable:', 'ගෙවිය:')}</span>
-                <span className="font-bold text-sm text-yellow-400" style={{ marginLeft: '6px' }}>{formatDecimal(finalPayable)}</span>
-                <span className="text-gray-400 text-[10px]" style={{ marginLeft: '6px' }}>{tr('(Bag Cost:', '(මලු වියදම:')} {formatDecimal(totals.totalKuliya)})</span>
+            <div className="se-stat is-payable">
+                <span className="se-stat-label">{tr('Payable:', 'ගෙවිය:')}</span>
+                <span className="se-stat-val jd-mono">{formatDecimal(finalPayable)}</span>
+                <span className="se-stat-note jd-mono">{tr('(Bag Cost:', '(මලු වියදම:')} {formatDecimal(totals.totalKuliya)})</span>
             </div>
         </div>
     );
@@ -1850,46 +1832,31 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                             <tr
                                                                 key={sale.id || index}
                                                                 onClick={() => editClickRef.current?.(sale)}
+                                                                // Zebra rows / hover / selected come from theme.css (.se-records-table)
+                                                                className={editingSaleId === sale.id ? "se-row-selected" : undefined}
                                                                 style={{
-                                                                    borderBottom: "1px solid #2a2a3e",
                                                                     cursor: "pointer",
-                                                                    opacity: sale._pending ? 0.55 : 1,
-                                                                    backgroundColor:
-                                                                        editingSaleId === sale.id
-                                                                            ? "#1e3a5f"
-                                                                            : "transparent",
-                                                                    transition: "background-color 0.2s"
-                                                                }}
-                                                                onMouseEnter={(e) => {
-                                                                    if (editingSaleId !== sale.id) {
-                                                                        e.currentTarget.style.backgroundColor = "#252540";
-                                                                    }
-                                                                }}
-                                                                onMouseLeave={(e) => {
-                                                                    if (editingSaleId !== sale.id) {
-                                                                        e.currentTarget.style.backgroundColor = "transparent";
-                                                                    }
+                                                                    opacity: sale._pending ? 0.55 : 1
                                                                 }}
                                                             >
-                                                                <td style={{ padding: "8px" }}>
-                                                                    {sale.bill_no || "-"}
+                                                                <td className="jd-mono">
+                                                                    {sale.bill_no || <span className="se-badge-unbilled">Unbilled</span>}
                                                                 </td>
 
-                                                                <td style={{ padding: "8px", fontWeight: "500" }}>
+                                                                <td style={{ fontWeight: 700 }}>
                                                                     {sale.customer_code || "-"}
                                                                 </td>
 
-                                                                <td style={{ padding: "8px" }}>
+                                                                <td style={{ color: "var(--text-table-secondary)", fontWeight: 500 }}>
                                                                     {sale.supplier_code || "-"}
                                                                 </td>
 
-                                                                <td style={{ padding: "8px" }}>
+                                                                <td className="jd-mono se-code">
                                                                     {sale.item_code || "-"}
                                                                 </td>
 
                                                                 <td
                                                                     style={{
-                                                                        padding: "8px",
                                                                         maxWidth: "150px",
                                                                         overflow: "hidden",
                                                                         textOverflow: "ellipsis",
@@ -1900,37 +1867,38 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                                     {sale.item_name || "-"}
                                                                 </td>
 
-                                                                <td style={{ padding: "8px", textAlign: "right" }}>
+                                                                <td className="jd-mono" style={{ textAlign: "right" }}>
                                                                     {formatDecimal(sale.weight)}
                                                                 </td>
 
-                                                                <td style={{ padding: "8px", textAlign: "right" }}>
+                                                                <td className="jd-mono" style={{ textAlign: "right" }}>
                                                                     {formatDecimal(sale.price_per_kg)}
                                                                 </td>
 
-                                                                <td style={{ padding: "8px", textAlign: "right" }}>
+                                                                <td className="jd-mono" style={{ textAlign: "right" }}>
                                                                     {sale.packs || "0"}
                                                                 </td>
 
                                                                 <td
+                                                                    className={`jd-mono ${sale.Kuliya > 0 ? 'se-amber' : 'se-code'}`}
                                                                     style={{
-                                                                        padding: "8px",
                                                                         textAlign: "right",
+                                                                        fontWeight: 600,
                                                                         color:
                                                                             sale.Kuliya > 0
-                                                                                ? "#ffd700"
-                                                                                : "#888"
+                                                                                ? "var(--amber-text)"
+                                                                                : "var(--text-table-secondary)"
                                                                     }}
                                                                 >
                                                                     {formatDecimal(sale.Kuliya || 0)}
                                                                 </td>
 
                                                                 <td
+                                                                    className="jd-mono se-total-cell"
                                                                     style={{
-                                                                        padding: "8px",
                                                                         textAlign: "right",
                                                                         fontWeight: "bold",
-                                                                        color: "#4ade80"
+                                                                        color: "var(--total-text)"
                                                                     }}
                                                                 >
                                                                     {formatDecimal(sale.total || 0)}
@@ -2952,7 +2920,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
             {state.isPrinting && (<div className="fixed top-0 left-0 right-0 bg-yellow-500 text-black py-1 text-center text-sm z-50">Printing in progress... Please wait</div>)}
 
             <div className="three-column-layout" style={{ opacity: isLoading ? 0.7 : 1, display: 'grid', gridTemplateColumns: lane ? 'minmax(0, 1fr)' : '200px 1fr 200px', gap: lane ? '8px' : '16px', padding: lane ? '10px 4px' : '10px', marginTop: '-149px' }}>
-                {!lane && <div className="left-sidebar" style={{ backgroundColor: 'var(--jd-panel)', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto' }}>
+                {!lane && <div className="left-sidebar" style={{ backgroundColor: 'transparent', borderRadius: '1rem', maxHeight: '80.5vh', overflow: 'hidden' }}>
                     {hasData ? (
                         <CustomerList customers={printedCustomers} type="printed" searchQuery={searchQueries.printed} onSearchChange={setPrintedSearch} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableCustomerClick} formatDecimal={formatDecimal} allSales={allSales} isCashFilterActive={state.isCashFilterActive} toggleCashFilter={toggleCashFilterStable} />
                     ) : (
@@ -2969,7 +2937,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                     )}
                 </div>}
 
-                <div className="center-form flex flex-col" style={{ backgroundColor: '#111439ff', padding: lane ? '20px 12px' : '20px', borderRadius: '0.75rem', color: 'white', minHeight: '100vh', height: 'auto', boxSizing: 'border-box', gridColumnStart: lane ? 1 : 2, gridColumnEnd: lane ? 2 : 3,
+                <div className="center-form flex flex-col" style={{ backgroundColor: 'transparent', padding: lane ? '8px 4px' : '0', borderRadius: '1rem', color: 'var(--text-primary)', minHeight: '100vh', height: 'auto', boxSizing: 'border-box', gridColumnStart: lane ? 1 : 2, gridColumnEnd: lane ? 2 : 3,
                     outline: lane && isActiveLane ? `3px solid ${lane === 'A' ? '#38bdf8' : '#f472b6'}` : 'none', outlineOffset: '-3px' }}>
                     {currentUser?.role === 'Admin' ? (
                         <AdminView
@@ -2983,10 +2951,13 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                         <div className="pos-sales-view flex flex-col h-full">
                             <div className="flex-shrink-0">
                                 <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
-                                    <div className="w-full flex justify-between items-center">
-                                        <div className="se-header" style={{ position: 'relative', top: '-20px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '6px', columnGap: '16px', flex: '1 1 auto', minWidth: 0, maxWidth: '100%', zIndex: 20 }}>
-                                            <div className="font-bold text-lg whitespace-nowrap" style={{ color: 'red', fontSize: '1.35rem', whiteSpace: 'nowrap' }}>
-                                                {tr('Bill No:', 'බිල් අං:')} {currentBillNo}
+                                    {/* Bill form card (Oceanic Depth layout) */}
+                                    <div className="se-card se-form-card">
+                                        {/* Row 1: bill no, date, Dual Bill, Credit / Cash, Total Sales */}
+                                        <div className="se-toprow">
+                                            <div className="se-billno">
+                                                <span className="se-billno-label">{tr('Bill No:', 'බිල් අං:')}</span>
+                                                {currentBillNo ? <span className="se-billno-val jd-mono">{currentBillNo}</span> : null}
                                             </div>
                                             {/* Date filter: show an earlier day's bills from sales history */}
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -2994,7 +2965,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                     max={new Date(Date.now() - 86400000).toISOString().slice(0, 10)}
                                                     onChange={(e) => changeHistoryDate(e.target.value)}
                                                     title={tr('Show the bills of an earlier day (sales history)', 'පෙර දිනයක බිල්පත් පෙන්වන්න (විකුණුම් ඉතිහාසය)')}
-                                                    style={{ height: '32px', borderRadius: '6px', border: `2px solid ${historyDate ? '#f59e0b' : '#4a5568'}`, padding: '0 6px', fontWeight: 'bold', backgroundColor: historyDate ? '#fef3c7' : 'white', color: 'black' }} />
+                                                    className="jd-mono" style={{ height: '38px', borderRadius: '0.6rem', border: `1px solid ${historyDate ? '#f59e0b' : 'rgba(144,224,239,0.36)'}`, padding: '0 10px', fontWeight: 600, backgroundColor: historyDate ? '#fef3c7' : '#DCEFF8', color: '#08273A' }} />
                                                 {historyDate && (
                                                     <button type="button" tabIndex={-1} onClick={() => changeHistoryDate('')}
                                                         style={{ height: '32px', padding: '0 10px', borderRadius: '6px', border: 'none', backgroundColor: '#f59e0b', color: 'black', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -3026,129 +2997,94 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                     }}
                                                     title={lane ? tr('Back to one bill', 'එක් බිලකට ආපසු') : tr('Enter two bills at once on this screen', 'මෙම තිරයේ බිල්පත් දෙකක් එකවර ඇතුළත් කරන්න')}
                                                     style={{ padding: '4px 12px', borderRadius: '6px', fontWeight: 'bold', fontSize: '0.95rem', cursor: 'pointer', whiteSpace: 'nowrap',
-                                                        border: '2px solid #a78bfa', backgroundColor: lane ? '#a78bfa' : 'transparent', color: lane ? '#111439' : '#a78bfa' }}>
-                                                    {lane ? `✕ ${tr('Single bill', 'තනි බිල')}` : `⧉ ${tr('Dual Bill', 'ද්විත්ව බිල')}`}
+                                                        border: '1px solid rgba(144,224,239,0.36)', backgroundColor: lane ? '#0096C7' : 'rgba(255,255,255,0.06)', color: '#F2FAFD', height: '38px', fontSize: '0.85rem', fontWeight: 600, borderRadius: '0.6rem', padding: '0 14px' }}>
+                                                    {lane ? `✕ ${tr('Single bill', 'තනි බිල')}` : `⧉  ${tr('Dual Bill', 'ද්විත්ව බිල')}`}
                                                 </button>
                                             )}
                                             {/* Credit / Cash: chosen before entering the bill (Credit by default) */}
-                                            <div style={{ display: 'flex', gap: '6px' }}>
+                                            <div className="se-seg" role="group" aria-label={tr('Bill type', 'බිල් වර්ගය')}>
                                                 {[
-                                                    { key: 'credit', label: tr('Credit', 'ණය'), color: '#dc2626' },
-                                                    { key: 'cash', label: tr('Cash', 'මුදල්'), color: '#16a34a' },
-                                                ].map(({ key, label, color }) => {
+                                                    { key: 'credit', label: tr('Credit', 'ණය') },
+                                                    { key: 'cash', label: tr('Cash', 'මුදල්') },
+                                                ].map(({ key, label }) => {
                                                     const active = billType === key;
                                                     return (
-                                                        <button
-                                                            key={key}
-                                                            type="button"
-                                                            tabIndex={-1}
-                                                            onClick={() => setBillType(key)}
-                                                            style={{
-                                                                padding: '4px 14px', borderRadius: '6px', fontWeight: 'bold', fontSize: '0.95rem', cursor: 'pointer',
-                                                                border: `2px solid ${color}`,
-                                                                backgroundColor: active ? color : 'transparent',
-                                                                color: active ? 'white' : color,
-                                                            }}
-                                                        >
+                                                        <button key={key} type="button" tabIndex={-1} aria-pressed={active} onClick={() => setBillType(key)}
+                                                            className={`se-seg-btn ${active ? (key === 'credit' ? 'is-credit' : 'is-cash') : ''}`}>
                                                             {active ? '✓ ' : ''}{label}
                                                         </button>
                                                     );
                                                 })}
                                             </div>
-                                            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '6px', columnGap: '16px', minWidth: 0 }}>
-                                                <div className="font-bold text-xl whitespace-nowrap" style={{ color: 'red', fontSize: '1.15rem', whiteSpace: 'nowrap' }}>
-                                                    {tr('Total Sales:', 'මුළු විකුණුම්:')} Rs. {formatDecimal(totalSalesValue)}
-                                                </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                                                    {/* Bulk Printing is always on (state.isBulkPrintEnabled starts true; no checkbox):
-                                                        the same item at the same price is one line on the customer bill (any supplier). */}
-                                                    <input
-                                                        type="checkbox"
-                                                        id="keepOnHoldCheckbox"
-                                                        checked={keepOnHold}
-                                                        onChange={(e) => setKeepOnHold(e.target.checked)}
-                                                        style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#f472b6' }}
-                                                    />
-                                                    <label htmlFor="keepOnHoldCheckbox" title={tr('After F5 the next bill starts with the last supplier code and item filled; the cursor goes to the customer code', 'F5 න් පසු ඊළඟ බිල්පත අවසන් සැපයුම්කරු කේතය සහ අයිතමය සමඟ ආරම්භ වේ; කර්සරය පාරිභෝගික කේතයට යයි')}
-                                                        style={{ color: keepOnHold ? '#f472b6' : 'white', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                                                        {tr('Keep supplier + item on F5', 'F5 හිදී සැපයුම්කරු + අයිතමය තබන්න')} <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>(F9)</span>
-                                                    </label>
-                                                    <input
-                                                        type="checkbox"
-                                                        id="packModeCheckbox"
-                                                        checked={packMode}
-                                                        onChange={(e) => togglePackMode(e.target.checked)}
-                                                        style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#facc15', marginLeft: '12px' }}
-                                                    />
-                                                    <label htmlFor="packModeCheckbox" style={{ color: 'white', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                                                        {tr('Pack by pack', 'මල්ලෙන් මල්ල')} <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>(F8)</span>
-                                                    </label>
-                                                    {/* Optional second paper with each pack's weight (any bill that has packs) */}
-                                                    {(
-                                                        <>
-                                                            <input
-                                                                type="checkbox"
-                                                                id="packSheetCheckbox"
-                                                                checked={printPackSheet}
-                                                                onChange={(e) => setPrintPackSheet(e.target.checked)}
-                                                                style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#38bdf8', marginLeft: '12px' }}
-                                                            />
-                                                            <label htmlFor="packSheetCheckbox" title={tr('Also print a second paper with the weight of each pack', 'එක් එක් මල්ලේ බර සහිත දෙවන පිටුවක්ද මුද්‍රණය කරන්න')} style={{ color: 'white', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                                                                {tr('Print pack sheet', 'මලු පත්‍රය මුද්‍රණය')}
-                                                            </label>
-                                                        </>
+                                            <div className="se-total-box">
+                                                <span className="se-total-label">{tr('Total Sales:', 'මුළු විකුණුම්:')}</span>
+                                                <span className="se-total-val jd-mono">Rs. {formatDecimal(totalSalesValue)}</span>
+                                            </div>
+                                        </div>
+                                        <div className="se-divider" />
+                                        {/* Row 2: options */}
+                                        <div className="se-optrow">
+                                            {/* Bulk Printing is always on (state.isBulkPrintEnabled starts true; no checkbox):
+                                                the same item at the same price is one line on the customer bill (any supplier). */}
+                                            <label className="se-check" htmlFor="keepOnHoldCheckbox" title={tr('After F5 the next bill starts with the last supplier code and item filled; the cursor goes to the customer code', 'F5 න් පසු ඊළඟ බිල්පත අවසන් සැපයුම්කරු කේතය සහ අයිතමය සමඟ ආරම්භ වේ; කර්සරය පාරිභෝගික කේතයට යයි')}>
+                                                <input type="checkbox" id="keepOnHoldCheckbox" checked={keepOnHold} onChange={(e) => setKeepOnHold(e.target.checked)} />
+                                                <span>{tr('Keep supplier + item on F5', 'F5 හිදී සැපයුම්කරු + අයිතමය තබන්න')}</span> <kbd className="se-kbd">F9</kbd>
+                                            </label>
+                                            <label className="se-check" htmlFor="packModeCheckbox">
+                                                <input type="checkbox" id="packModeCheckbox" checked={packMode} onChange={(e) => togglePackMode(e.target.checked)} />
+                                                <span>{tr('Pack by pack', 'මල්ලෙන් මල්ල')}</span> <kbd className="se-kbd">F8</kbd>
+                                            </label>
+                                            {/* Optional second paper with each pack's weight (any bill that has packs) */}
+                                            <label className="se-check" htmlFor="packSheetCheckbox" title={tr('Also print a second paper with the weight of each pack', 'එක් එක් මල්ලේ බර සහිත දෙවන පිටුවක්ද මුද්‍රණය කරන්න')}>
+                                                <input type="checkbox" id="packSheetCheckbox" checked={printPackSheet} onChange={(e) => setPrintPackSheet(e.target.checked)} />
+                                                <span>{tr('Print pack sheet', 'මලු පත්‍රය මුද්‍රණය')}</span>
+                                            </label>
+                                            <div className="se-optrow-right">
+                                                {lastPrintedBill && (
+                                                    <span className="se-lastbill">
+                                                        {tr('Last Bill Total:', 'අවසන් බිල් එකතුව:')} <b className="jd-mono">Rs. {formatDecimal(lastPrintedBill.total)}</b> (#{lastPrintedBill.billNo})
+                                                    </span>
+                                                )}
+                                                <span className="se-hint"><span className="se-dot" />{tr('Press', 'ඔබන්න')} <b>Enter</b> {tr('to add line', 'පේළියක් එක් කිරීමට')}</span>
+                                            </div>
+                                        </div>
+                                        {/* Row 3: supplier, customer, loan amount */}
+                                        <div className="se-grid3">
+                                            <div>
+                                                <label className="se-label" htmlFor="supplier_code">{tr('Supplier', 'සැපයුම්කරු')}</label>
+                                                <input id="supplier_code" ref={refs.supplier_code} name="supplier_code" value={formData.supplier_code} onChange={(e) => handleInputChange("supplier_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "supplier_code")} type="text" title={tr("Supplier code", "සැපයුම්කරු කේතය")} placeholder={tr('Supplier (e.g. VARUN, SK)', 'සැපයුම්කරු (උදා. VARUN, SK)')} className="se-input uppercase" style={{ width: '100%' }} />
+                                            </div>
+                                            <div>
+                                                <label className="se-label">{tr('Select Customer', 'පාරිභෝගිකයා තෝරන්න')}</label>
+                                                <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr('Select customer...', 'පාරිභෝගිකයා තෝරන්න...')} isClearable isSearchable menuPortalTarget={document.body} menuPlacement="auto" styles={{ control: (b, s) => ({ ...b, minHeight: "44px", height: "44px", fontSize: "15px", backgroundColor: "#DCEFF8", borderColor: s.isFocused ? "#48CAE4" : "rgba(144,224,239,0.36)", boxShadow: s.isFocused ? "0 0 0 3px rgba(72,202,228,0.28)" : "none", borderRadius: "0.75rem" }), valueContainer: b => ({ ...b, padding: "0 14px", height: "44px" }), placeholder: b => ({ ...b, fontSize: "15px", color: "#466E85", fontWeight: 500 }), input: b => ({ ...b, fontSize: "15px", color: "#08273A", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "#08273A", fontSize: "15px", fontWeight: "bold" }), indicatorSeparator: () => ({ display: "none" }), dropdownIndicator: b => ({ ...b, color: "#28526B" }), menu: b => ({ ...b, borderRadius: "0.75rem", overflow: "hidden" }), menuPortal: b => ({ ...b, zIndex: 10003 }), option: (b, s) => ({ ...b, color: "#08273A", fontWeight: "bold", fontSize: "13px", backgroundColor: s.isFocused ? "#BCE0F2" : "#F2FAFD", cursor: "pointer" }) }} />
+                                            </div>
+                                            <div>
+                                                <label className="se-label">{tr('Loan Amount', 'ණය මුදල')}</label>
+                                                <div className="se-readout">
+                                                    <span className="se-readout-rs jd-mono">Rs.</span>
+                                                    <span className="se-readout-val jd-mono">{loanAmount < 0 ? formatDecimal(Math.abs(loanAmount)) : formatDecimal(loanAmount)}</span>
+                                                    {state.customerProfilePic && (
+                                                        <button type="button" tabIndex={-1} className="se-thumb" onClick={() => handleImageClick('customer')} title={tr('Customer photo', 'පාරිභෝගික ඡායාරූපය')}>
+                                                            <img src={state.customerProfilePic} alt="Customer" />
+                                                        </button>
                                                     )}
-                                                    {lastPrintedBill && (
-                                                        <div className="font-bold text-xl whitespace-nowrap" style={{ color: '#4ade80', fontSize: '1.05rem', marginLeft: '8px', whiteSpace: 'nowrap' }}>
-                                                            {tr('Last Bill Total:', 'අවසන් බිල් එකතුව:')} Rs. {formatDecimal(lastPrintedBill.total)} (#{lastPrintedBill.billNo})
-                                                        </div>
+                                                    {state.supplierProfilePic && (
+                                                        <button type="button" tabIndex={-1} className="se-thumb is-supplier" onClick={() => handleImageClick('supplier')} title={tr('Supplier photo', 'සැපයුම්කරු ඡායාරූපය')}>
+                                                            <img src={state.supplierProfilePic} alt="Supplier Profile" />
+                                                        </button>
                                                     )}
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex gap-10 items-center justify-start mt-4 mb-4 relative" style={{ minHeight: '150px' }}>
-                                            {state.customerProfilePic && (
-                                                <div onClick={() => handleImageClick('customer')} className="cursor-pointer hover:scale-105 transition-transform" style={{ position: 'absolute', left: '805px', top: '100px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', zIndex: 10 }}>
-                                                    <span className="text-xs text-gray-400">{tr('Cust', 'ගැ')}</span>
-                                                    <div style={{ width: '100px', height: '100px', backgroundColor: 'white', border: '5px solid #1ec139', borderRadius: '15px', overflow: 'hidden', boxShadow: '0 10px 20px rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                                                        <img src={state.customerProfilePic} alt="Customer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                    </div>
-                                                </div>
-                                            )}
-                                            {state.supplierProfilePic && (
-                                                <div onClick={() => handleImageClick('supplier')} className="cursor-pointer hover:scale-105 transition-transform" style={{ position: 'absolute', left: '940px', top: '100px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-                                                    <span className="text-xs text-gray-400">{tr('Supp', 'සැ')}</span>
-                                                    <div style={{ width: '100px', height: '100px', backgroundColor: 'white', border: '5px solid #3b82f6', borderRadius: '15px', overflow: 'hidden', boxShadow: '0 10px 20px rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                                                        <img src={state.supplierProfilePic} alt="Supplier Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                    </div>
-                                                </div>
-                                            )}
-                                            <ImagePreviewModal isOpen={state.isImageModalOpen} onClose={() => updateState({ isImageModalOpen: false })} data={state.selectedImageData} />
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-end gap-3 w-full" style={{ marginTop: '-160px' }}>
-                                        <div className="flex flex-col gap-2 w-full">
-                                            <div className="flex-1 min-w-0" style={{ marginTop: '-40px' }}>
-                                                <input id="supplier_code" ref={refs.supplier_code} name="supplier_code" value={formData.supplier_code} onChange={(e) => handleInputChange("supplier_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "supplier_code")} type="text" title={tr("Supplier code", "සැපයුම්කරු කේතය")} placeholder={tr('Supplier', 'සැපයුම්කරු')} className="px-2 py-1 uppercase font-bold text-sm border rounded bg-white text-black placeholder-gray-500" style={{ width: 'min(200px, calc(100% - 108px))', backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
+                                        <ImagePreviewModal isOpen={state.isImageModalOpen} onClose={() => updateState({ isImageModalOpen: false })} data={state.selectedImageData} />
+                                        {/* Row 4: customer code, item, weight, price, packs, kuliya, add */}
+                                        <div className="se-grid-entry">
+                                            <div>
+                                                <label className="se-label" htmlFor="customer_code_input">{tr('Customer Code', 'පාරිභෝගික කේතය')}</label>
+                                                <input id="customer_code_input" ref={refs.customer_code_input} name="customer_code" value={formData.customer_code || autoCustomerCode} onChange={(e) => handleInputChange("customer_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "customer_code_input")} type="text" placeholder={tr('CODE', 'කේතය')} className="se-input uppercase" style={{ width: '100%', fontSize: '1.1rem' }} />
                                             </div>
-                                        </div>
-                                        <div style={{ flex: '0 0 150px', minWidth: '120px', marginLeft: '-100px' }}>
-                                            <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr('Select customer', 'පාරිභෝගිකයා තෝරන්න')} isClearable isSearchable styles={{ control: b => ({ ...b, minHeight: "36px", height: "36px", fontSize: "25px", backgroundColor: "white", borderColor: "#4a5568", borderRadius: "0.5rem" }), valueContainer: b => ({ ...b, padding: "0 6px", height: "36px" }), placeholder: b => ({ ...b, fontSize: "12px", color: "#a0aec0" }), input: b => ({ ...b, fontSize: "12px", color: "black", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "black", fontSize: "12px", fontWeight: "bold" }), option: (b, s) => ({ ...b, color: "black", fontWeight: "bold", fontSize: "12px", backgroundColor: s.isFocused ? "#e5e7eb" : "white", cursor: "pointer" }) }} />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="rounded-lg border relative bg-white flex items-center justify-start pl-2 pt-2.5" style={{ flex: "0 0 100px", marginLeft: "5px", height: "36px" }}>
-                                                <span className="absolute left-2 top-1 text-gray-400 text-[10px] pointer-events-none">Loan Amount</span>
-                                                <span className="text-black font-bold text-sm">Rs. {loanAmount < 0 ? formatDecimal(Math.abs(loanAmount)) : formatDecimal(loanAmount)}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="w-full" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", columnGap: "8px", alignItems: "end", marginTop: "8px" }}>
-                                        <div style={{ gridColumnStart: 1, gridColumnEnd: 3 }}>
-                                            <input id="customer_code_input" ref={refs.customer_code_input} name="customer_code" value={formData.customer_code || autoCustomerCode} onChange={(e) => handleInputChange("customer_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "customer_code_input")} type="text" placeholder={tr('Customer code', 'පාරිභෝගික කේතය')} className="px-2 py-1 uppercase font-bold text-xs border rounded bg-white text-black placeholder-gray-500" style={{ width: "200px", maxWidth: "100%", backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '44px', fontSize: '1.25rem', padding: '0 1rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
-                                        </div>
-                                        <div style={{ gridColumnStart: 5, gridColumnEnd: 7, marginLeft: "-120px", marginRight: "-2px", position: "relative", zIndex: 30 /* above the page's own fields (max 20), below report modals/popups (Bootstrap ~1055) */ }}>
+                                            <div style={{ position: "relative", zIndex: 30 /* above the page's own fields (max 20), below report modals/popups (Bootstrap ~1055) */ }}>
+                                                <label className="se-label">{tr('Item', 'භාණ්ඩය')}</label>
                                             {(() => {
                                                 const currentFilteredOptions = [...items]
                                                     .filter(item => {
@@ -3176,7 +3112,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                         blurInputOnSelect={true}
                                                         inputValue={state.itemSearchInput}
                                                         options={currentFilteredOptions}
-                                                        placeholder={tr('Item', 'භාණ්ඩය')}
+                                                        placeholder={tr('Select Item...', 'භාණ්ඩය තෝරන්න...')}
                                                         defaultMenuIsOpen={false}
                                                         value={formData.item_code ? { value: formData.item_code, label: formData.item_name || formData.item_code } : null}
                                                         onInputChange={(value, meta) => { if (meta.action === "input-change") { updateState({ itemSearchInput: value.toUpperCase() }); } }}
@@ -3248,31 +3184,37 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                         }}
                                                         className="react-select-container font-bold text-sm w-full"
                                                         styles={{
-                                                            control: base => ({
+                                                            control: (base, s) => ({
                                                                 ...base,
                                                                 height: "44px",
                                                                 minHeight: "44px",
-                                                                fontSize: "1.25rem",
-                                                                backgroundColor: "white",
-                                                                borderColor: "#4a5568",
-                                                                borderRadius: "0.5rem",
+                                                                fontSize: "15px",
+                                                                backgroundColor: "#DCEFF8",
+                                                                borderColor: s.isFocused ? "#48CAE4" : "rgba(144,224,239,0.36)",
+                                                                boxShadow: s.isFocused ? "0 0 0 3px rgba(72,202,228,0.28)" : "none",
+                                                                borderRadius: "0.75rem",
                                                                 zIndex: 10001
                                                             }),
-                                                            valueContainer: base => ({ ...base, padding: "0 1rem", height: "44px" }),
-                                                            input: base => ({ ...base, color: "black", fontSize: "1.25rem" }),
-                                                            singleValue: base => ({ ...base, color: "black", fontWeight: "bold", fontSize: "1.25rem" }),
+                                                            valueContainer: base => ({ ...base, padding: "0 14px", height: "44px" }),
+                                                            placeholder: base => ({ ...base, color: "#466E85", fontWeight: 500, fontSize: "15px" }),
+                                                            input: base => ({ ...base, color: "#08273A", fontSize: "15px" }),
+                                                            singleValue: base => ({ ...base, color: "#08273A", fontWeight: "bold", fontSize: "15px" }),
+                                                            indicatorSeparator: () => ({ display: "none" }),
+                                                            dropdownIndicator: base => ({ ...base, color: "#28526B" }),
                                                             option: (base, state) => ({
                                                                 ...base,
                                                                 fontWeight: "bold",
-                                                                color: "black",
-                                                                backgroundColor: state.isFocused ? "#e5e7eb" : "white",
-                                                                fontSize: "1rem",
-                                                                ...(state.isSelected && { backgroundColor: "#e5e7eb" }),
+                                                                color: "#08273A",
+                                                                backgroundColor: state.isFocused ? "#BCE0F2" : "#F2FAFD",
+                                                                fontSize: "13px",
+                                                                ...(state.isSelected && { backgroundColor: "#A8D5EC" }),
                                                                 zIndex: 10002
                                                             }),
                                                             menu: base => ({
                                                                 ...base,
                                                                 marginTop: "4px",
+                                                                borderRadius: "0.75rem",
+                                                                overflow: "hidden",
                                                                 zIndex: 10003,
                                                                 position: "absolute"
                                                             }),
@@ -3284,19 +3226,15 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                     />
                                                 );
                                             })()}
-                                        </div>
+                                            </div>
                                         {[
-                                            { id: 'weight', placeholder: tr('Weight', 'බර'), fieldRef: refs.weight },
-                                            { id: 'price_per_kg_grid_item', placeholder: tr('Price', 'මිල'), fieldRef: refs.price_per_kg_grid_item },
-                                            { id: 'packs', placeholder: tr('Packs', 'අසුරුම්'), fieldRef: refs.packs },
-                                            { id: 'kuliya', placeholder: tr('Kuliya', 'කුලිය'), fieldRef: refs.kuliya, isReadOnly: false }
-                                        ].map(({ id, placeholder, fieldRef, isReadOnly = false }) => (
-                                            <div key={id} style={{
-                                                ...(id === 'weight' && { gridColumnStart: 8, gridColumnEnd: 9, marginLeft: "-70px", width: "100px" }),
-                                                ...(id === 'price_per_kg_grid_item' && { gridColumnStart: 9, gridColumnEnd: 10, marginLeft: "-30px", width: "105px" }),
-                                                ...(id === 'packs' && { gridColumnStart: 10, gridColumnEnd: 11 }),
-                                                ...(id === 'kuliya' && { gridColumnStart: 11, gridColumnEnd: 13, marginLeft: "10px" })
-                                            }}>
+                                            { id: 'weight', label: tr('Weight (kg)', 'බර (kg)'), placeholder: '0.00', fieldRef: refs.weight },
+                                            { id: 'price_per_kg_grid_item', label: tr('Price/kg', 'මිල/kg'), placeholder: '0.00', fieldRef: refs.price_per_kg_grid_item },
+                                            { id: 'packs', label: tr('Packs', 'අසුරුම්'), placeholder: '1', fieldRef: refs.packs },
+                                            { id: 'kuliya', label: tr('Kuliya', 'කුලිය'), placeholder: '0.00', fieldRef: refs.kuliya, isReadOnly: false }
+                                        ].map(({ id, label, placeholder, fieldRef, isReadOnly = false }) => (
+                                            <div key={id}>
+                                                <label className="se-label" htmlFor={id}>{label}</label>
                                                 <input
                                                     id={id}
                                                     ref={fieldRef}
@@ -3348,19 +3286,19 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                     }}
                                                     placeholder={placeholder}
                                                     readOnly={isReadOnly}
-                                                    className="px-2 py-1 uppercase font-bold text-xs border rounded bg-white text-black placeholder-gray-500 text-center"
+                                                    className="se-input jd-mono"
                                                     style={{
-                                                        backgroundColor: isReadOnly ? '#e2e8f0' : 'white',
-                                                        borderRadius: '0.5rem',
-                                                        textAlign: 'right',
-                                                        fontSize: '1.125rem',
-                                                        height: '40px',
-                                                        boxSizing: 'border-box',
+                                                        textAlign: id === 'packs' ? 'center' : 'right',
                                                         width: '100%'
                                                     }}
                                                 />
                                             </div>
                                         ))}
+                                            <div>
+                                                {/* Same as pressing Enter: submits the form (adds the line) */}
+                                                <button type="submit" tabIndex={-1} className="se-add" title={tr('Add line (Enter)', 'පේළිය එක් කරන්න (Enter)')}>+</button>
+                                            </div>
+                                        </div>
                                     </div>
                                     <button type="submit" style={{ display: "none" }}></button>
                                 </form>
@@ -3371,14 +3309,15 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                             <div className="flex-grow overflow-y-auto mt-1">
                                 {displayedSales.length > 0 ? (
                                     <>
-                                        <table className="min-w-full border-gray-200 rounded-xl text-sm" style={{ backgroundColor: '#000000', color: 'white', borderCollapse: 'collapse', margin: '0px 0', width: '100%' }}>
+                                        <div className="se-card se-table-card">
+                                        <table className="se-table min-w-full text-sm" style={{ borderCollapse: 'collapse', margin: '0px 0', width: '100%' }}>
                                             <thead>
-                                                <tr style={{ backgroundColor: '#000000' }}>
-                                                    <th className="px-2 py-2 border text-center" style={{ backgroundColor: '#f5fafb', color: '#000000', width: '40px' }}>
+                                                <tr>
+                                                    <th className="px-2 py-2 text-center" style={{ width: '40px' }}>
                                                         <input type="checkbox" checked={allDisplayedSelected} onChange={toggleSelectAllSales} disabled={displayedSales.length === 0} title="Select all" style={{ cursor: 'pointer' }} />
                                                     </th>
                                                     {[tr('Sup code', 'Sup code'), tr('Code', 'කේතය'), tr('Item', 'අයිතමය'), tr('Weight(kg)', 'බර(kg)'), tr('Price', 'මිල'), tr('Value', 'අගය'), tr('Bags', 'මලු'), tr('Actions', 'Actions')].map((header, index) => (
-                                                        <th key={index} className="px-4 py-2 border" style={{ backgroundColor: '#f5fafb', color: '#000000' }}>{header}</th>
+                                                        <th key={index} className="px-4 py-2">{header}</th>
                                                     ))}
                                                 </tr>
                                             </thead>
@@ -3386,27 +3325,28 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 {tableRows.map((s, idx) => {
                                                     const isSelected = rowIds(s).every(id => state.selectedSalesIds.includes(id));
                                                     return (
-                                                        <tr key={idx} tabIndex={0} className={`text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 ${isSelected ? 'bg-blue-900' : ''}`} onClick={() => handleEditClick(s)} onContextMenu={(e) => handleRightClick(e, s)} title={hasPending(s) ? tr('Saving...', 'සුරකිමින්...') : undefined} style={{ backgroundColor: isSelected ? '#1e40af' : 'transparent', opacity: hasPending(s) ? 0.55 : 1 }}>
-                                                            <td className="px-2 py-2 border text-center" onClick={(e) => e.stopPropagation()}>
+                                                        <tr key={idx} tabIndex={0} className={`text-center cursor-pointer focus:outline-none ${isSelected ? 'se-row-selected' : ''}`} onClick={() => handleEditClick(s)} onContextMenu={(e) => handleRightClick(e, s)} title={hasPending(s) ? tr('Saving...', 'සුරකිමින්...') : undefined} style={{ opacity: hasPending(s) ? 0.55 : 1 }}>
+                                                            <td className="px-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
                                                                 <input type="checkbox" checked={isSelected} onChange={() => toggleRowSelection(s)} onClick={(e) => e.stopPropagation()} style={{ cursor: 'pointer' }} />
                                                             </td>
-                                                            <td className="px-4 py-2 border">{s.supplier_code}</td>
-                                                            <td className="px-4 py-2 border">{s.item_code}</td>
-                                                            <td className="px-4 py-2 border">{s.item_name}</td>
-                                                            <td className="px-2 py-2 border">{formatDecimal(s.weight)}</td>
-                                                            <td className="px-2 py-2 border">{formatDecimal(s.price_per_kg)}</td>
-                                                            <td className="px-2 py-2 border">
+                                                            <td className="px-4 py-2">{s.supplier_code}</td>
+                                                            <td className="px-4 py-2 jd-mono se-code">{s.item_code}</td>
+                                                            <td className="px-4 py-2">{s.item_name}</td>
+                                                            <td className="px-2 py-2 jd-mono">{formatDecimal(s.weight)}</td>
+                                                            <td className="px-2 py-2 jd-mono">{formatDecimal(s.price_per_kg)}</td>
+                                                            <td className="px-2 py-2 jd-mono se-total-cell">
                                                                 {formatDecimal((parseFloat(s.weight) || 0) * (parseFloat(s.price_per_kg) || 0) + (parseFloat(s.packs) || 0) * (parseFloat(s.pack_due) || 0))}
                                                             </td>
-                                                            <td className="px-2 py-2 border">{s.packs}</td>
-                                                            <td className="px-2 py-2 border text-center">
-                                                                <button onClick={(e) => { e.stopPropagation(); handleDeleteRecord(s.id, s.group_ids); }} className="text-black font-bold p-1 rounded-full bg-white hover:bg-gray-200">🗑️</button>
+                                                            <td className="px-2 py-2 jd-mono">{s.packs}</td>
+                                                            <td className="px-2 py-2 text-center">
+                                                                <button onClick={(e) => { e.stopPropagation(); handleDeleteRecord(s.id, s.group_ids); }} className="se-del" title={tr('Delete', 'මකන්න')}>🗑️</button>
                                                             </td>
                                                         </tr>
                                                     );
                                                 })}
                                             </tbody>
                                         </table>
+                                        </div>
 
                                         {/* Pack by pack: weight of every pack, one small table per row of the main table */}
                                         {(() => {
@@ -3466,14 +3406,14 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
 
                                         {displayedSales.length > 0 && (<SalesSummaryFooter sales={displayedSales} formatDecimal={formatDecimal} />)}
 
-                                        <div className="flex gap-4 items-start">
+                                        <div className="flex gap-4 items-start" style={{ marginTop: '14px' }}>
                                             <ItemSummary sales={displayedSales} formatDecimal={formatDecimal} />
                                             <BreakdownDisplay sale={selectedSaleForBreakdown} formatDecimal={formatDecimal} />
                                         </div>
 
-                                        <div className="flex items-center justify-between mb-4" style={{ marginTop: "35px" }}>
+                                        <div className="flex items-center justify-between mb-4" style={{ marginTop: "4px" }}>
                                             {displayedSales.length > 0 && (
-                                                <div className="text-2xl font-bold" style={{ color: 'red' }}>
+                                                <div className="se-summary jd-mono">
                                                     {tr('(Sales:', '(විකුණුම්:')} Rs. {formatDecimal(salesTotal)} + {tr('Bag Value:', 'මල්ලක අගය:')} Rs. {formatDecimal(packCostTotal)} + {tr('Bag Cost:', 'මලු වියදම:')} Rs. {formatDecimal(kuliyaTotal)} )
                                                 </div>
                                             )}
@@ -3481,7 +3421,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                     </>
                                 ) : (
                                     <div
-                                        className="all-sales-compact"
+                                        className="all-sales-compact se-card se-records-card"
                                         style={{
                                             // Smaller section, a little lower; the table scrolls inside it
                                             height: "380px",
@@ -3496,19 +3436,14 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 alignItems: "center",
-                                                marginBottom: "8px",
-                                                padding: "0 4px",
+                                                padding: "12px 16px",
+                                                borderBottom: "1px solid var(--border-subtle)",
                                                 flexShrink: 0
                                             }}
                                         >
-                                            <span
-                                                style={{
-                                                    color: "#888",
-                                                    fontSize: "13px",
-                                                    fontWeight: "500"
-                                                }}
-                                            >
-                                                📋 All Sales Records ({allSalesRecords.length} total)
+                                            <span className="se-records-title">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M16 13H8M16 17H8M10 9H8" /></svg>
+                                                {tr('All Sales Records', 'සියලු විකුණුම් වාර්තා')} ({allSalesRecords.length} {tr('total', 'මුළු')})
                                             </span>
 
                                             {/* Pack by pack: packs entered so far for this item + price on the open bill */}
@@ -3548,17 +3483,15 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 flex: 1,
                                                 overflowY: "scroll", // vertical scroll bar always shown
                                                 overflowX: "auto",
-                                                border: "1px solid #4a5568",
-                                                borderRadius: "0.5rem",
-                                                backgroundColor: "#1a1a2e",
+                                                backgroundColor: "var(--bg-table-row-odd)",
                                                 minHeight: 0
                                             }}
                                         >
                                             <table
+                                                className="se-table se-records-table"
                                                 style={{
                                                     width: "100%",
                                                     borderCollapse: "collapse",
-                                                    color: "white",
                                                     fontSize: "12px"
                                                 }}
                                             >
@@ -3568,8 +3501,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                         position: "sticky",
                                                         top: 0,
                                                         zIndex: 1, // lower than dropdown
-                                                        background: "transparent",
-                                                        backdropFilter: "blur(1px)"
+                                                        background: "var(--bg-table-head)"
                                                     }}
                                                 >
                                                     <tr
@@ -3578,16 +3510,16 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                             borderBottom: "1px solid rgba(255,255,255,0.1)"
                                                         }}
                                                     >
-                                                        <th style={{ padding: "10px 8px", textAlign: "left", fontWeight: "bold" }}>Bill No</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "left", fontWeight: "bold" }}>Customer</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "left", fontWeight: "bold" }}>Supplier</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "left", fontWeight: "bold" }}>Item Code</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "left", fontWeight: "bold" }}>Item Name</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "right", fontWeight: "bold" }}>Weight (kg)</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "right", fontWeight: "bold" }}>Price/kg</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "right", fontWeight: "bold" }}>Packs</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "right", fontWeight: "bold" }}>Kuliya</th>
-                                                        <th style={{ padding: "10px 8px", textAlign: "right", fontWeight: "bold" }}>Total</th>
+                                                        <th style={{ textAlign: "left" }}>Bill No</th>
+                                                        <th style={{ textAlign: "left" }}>Customer</th>
+                                                        <th style={{ textAlign: "left" }}>Supplier</th>
+                                                        <th style={{ textAlign: "left" }}>Item Code</th>
+                                                        <th style={{ textAlign: "left" }}>Item Name</th>
+                                                        <th style={{ textAlign: "right" }}>Weight (kg)</th>
+                                                        <th style={{ textAlign: "right" }}>Price/kg</th>
+                                                        <th style={{ textAlign: "right" }}>Packs</th>
+                                                        <th style={{ textAlign: "right" }}>Kuliya</th>
+                                                        <th style={{ textAlign: "right" }}>Total</th>
                                                     </tr>
                                                 </thead>
 
@@ -3630,20 +3562,19 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                         {allSalesRecords.length > 0 && !isLoadingAllSales && (
                                             <div
                                                 style={{
-                                                    padding: "12px",
-                                                    backgroundColor: "#0f0f23",
-                                                    borderRadius: "0.5rem",
+                                                    padding: "10px 16px",
+                                                    backgroundColor: "var(--bg-header-elevated)",
+                                                    borderTop: "1px solid var(--border-subtle)",
                                                     display: "flex",
                                                     justifyContent: "space-between",
-                                                    marginTop: "6px",
                                                     flexShrink: 0
                                                 }}
                                             >
-                                                <span style={{ color: "#888", fontSize: "12px" }}>
-                                                    Total Records: {allSalesRecords.length}
+                                                <span style={{ color: "var(--text-secondary)", fontSize: "12px" }}>
+                                                    Total Records: <b className="jd-mono" style={{ color: "#F2FAFD" }}>{allSalesRecords.length}</b>
                                                 </span>
 
-                                                <span style={{ color: "#888", fontSize: "12px" }}>
+                                                <span style={{ color: "var(--text-secondary)", fontSize: "12px" }} className="jd-mono">
                                                     Total Weight:{" "}
                                                     {formatDecimal(
                                                         allSalesRecords.reduce(
@@ -3656,8 +3587,8 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
 
                                                 <span
                                                     style={{
-                                                        color: "#4ade80",
-                                                        fontSize: "12px",
+                                                        color: "#7CE2F7",
+                                                        fontSize: "13px",
                                                         fontWeight: "bold"
                                                     }}
                                                 >
@@ -3678,7 +3609,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                     )}
                 </div>
 
-                {!lane && <div className="right-sidebar" style={{ backgroundColor: 'var(--jd-panel)', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', gridColumnStart: lane === 'B' ? 2 : 3, gridColumnEnd: lane === 'B' ? 3 : 4 }}>
+                {!lane && <div className="right-sidebar" style={{ backgroundColor: 'transparent', borderRadius: '1rem', maxHeight: '80.5vh', overflow: 'hidden', gridColumnStart: lane === 'B' ? 2 : 3, gridColumnEnd: lane === 'B' ? 3 : 4 }}>
                     {hasData ? (
                         <CustomerList customers={unprintedCustomers} type="unprinted" searchQuery={searchQueries.unprinted} onSearchChange={setUnprintedSearch} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableCustomerClick} formatDecimal={formatDecimal} allSales={allSales} />
                     ) : (
