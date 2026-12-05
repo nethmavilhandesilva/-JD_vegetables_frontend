@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../../api";
-import { SHOP_NAME, SHOP_PHONE, SHOP_PHONE_PRIMARY } from "../../config/shop";
+import { SHOP_PHONE, SHOP_PHONE_PRIMARY } from "../../config/shop";
 import "./LoginPage.css";
 import { APP_BASE } from "../../config/paths";
 import { tr, LanguageToggle } from '../../i18n/language';
@@ -130,7 +130,7 @@ const LoginPage = () => {
               <img src={jdLogo} alt="J.D." />
             </div>
             <div>
-              <h1 className="lp-shop-name">{SHOP_NAME}</h1>
+              <h1 className="lp-shop-name">J.D. Vegetables</h1>
               <p className="lp-tagline">{tr('Wholesale Vegetable Traders', 'එළවළු තොග වෙළෙන්දෝ')}</p>
             </div>
           </div>
@@ -326,7 +326,7 @@ const LoginPage = () => {
 
           <div className="lp-hint">Demo: admin / password123</div>
 
-          <div className="lp-footer">© {new Date().getFullYear()} {SHOP_NAME}</div>
+          <div className="lp-footer">© {new Date().getFullYear()} J.D. Vegetables</div>
         </div>
       </div>
     </div>
