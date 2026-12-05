@@ -1740,12 +1740,13 @@ const SupplierReport = () => {
         const panelContainerStyle = { backgroundColor: '#091d3d', padding: '30px', borderRadius: '12px', maxWidth: '100%', maxHeight: 'calc(100vh - 60px)', overflowY: 'auto', position: 'relative', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.2)', fontFamily: 'Roboto, Arial, sans-serif', marginTop: '-10px', width: '850px', minHeight: '550px', marginLeft: '0' };
         const headerStyle = { color: '#007bff', borderBottom: '2px solid #e9ecef', paddingBottom: '10px', marginTop: '0', marginBottom: '20px', fontSize: '1.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
         const thStyle = { backgroundColor: '#007bff', color: 'white', fontWeight: '600', padding: '6px 8px', textAlign: 'left', position: 'sticky', top: '0', zIndex: 10, fontSize: '0.8rem', whiteSpace: 'nowrap' };
-        const tdStyle = { padding: '6px 8px', textAlign: 'left', borderBottom: '1px solid #dee2e6', whiteSpace: 'normal' };
+        const tdStyle = { padding: '6px 8px', textAlign: 'left', borderBottom: '1px solid #dee2e6', whiteSpace: 'normal', color: '#000' }; // black text on the light rows
 
         const renderDataRows = () => (
             <tbody>
                 {supplierDetails.map((record, index) => {
                     const isSelected = selectedTransactionIds.includes(record.id);
+                    const cellStyle = isSelected ? { ...tdStyle, color: '#fff' } : tdStyle; // white text on the blue selected row
                     return (
                         <tr
                             key={record.id || index}
@@ -1758,7 +1759,7 @@ const SupplierReport = () => {
                             onClick={() => toggleTransactionSelection(record.id)}
                             onContextMenu={(e) => handleRowRightClick(e, record)}
                         >
-                            <td style={{ ...tdStyle, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                            <td style={{ ...cellStyle, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                                 <input
                                     type="checkbox"
                                     checked={isSelected}
@@ -1767,17 +1768,17 @@ const SupplierReport = () => {
                                     style={{ cursor: 'pointer', width: '16px', height: '16px' }}
                                 />
                             </td>
-                            <td style={tdStyle}>{record.bill_no || selectedBillNo}</td>
-                            <td style={tdStyle}>{record.customer_code}</td>
-                            <td style={tdStyle}><strong>{record.item_name}</strong></td>
-                            <td style={tdStyle}>{record.packs}</td>
-                            <td style={tdStyle}>{record.weight}</td>
-                            <td style={tdStyle}>{record.price_per_kg}</td>
-                            <td style={tdStyle}>{record.SupplierPricePerKg}</td>
-                            <td style={tdStyle}>{formatDecimal((record?.total || 0) - (record?.CustomerPackLabour || 0))}</td>
-                            <td style={tdStyle}>{record.SupplierTotal}</td>
-                            <td style={tdStyle}>{record.commission_amount}</td>
-                            <td style={tdStyle}>{record.CustomerPackCost}</td>
+                            <td style={cellStyle}>{record.bill_no || selectedBillNo}</td>
+                            <td style={cellStyle}>{record.customer_code}</td>
+                            <td style={cellStyle}><strong>{record.item_name}</strong></td>
+                            <td style={cellStyle}>{record.packs}</td>
+                            <td style={cellStyle}>{record.weight}</td>
+                            <td style={cellStyle}>{record.price_per_kg}</td>
+                            <td style={cellStyle}>{record.SupplierPricePerKg}</td>
+                            <td style={cellStyle}>{formatDecimal((record?.total || 0) - (record?.CustomerPackLabour || 0))}</td>
+                            <td style={cellStyle}>{record.SupplierTotal}</td>
+                            <td style={cellStyle}>{record.commission_amount}</td>
+                            <td style={cellStyle}>{record.CustomerPackCost}</td>
                         </tr>
                     );
                 })}
