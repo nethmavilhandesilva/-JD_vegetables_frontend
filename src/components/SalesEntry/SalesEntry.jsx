@@ -321,7 +321,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                         title={buttonText}
                                     >
                                         {/* Printed: customer-bill no; unprinted: customer code only */}
-                                        <span className={`se-side-code ${type === "printed" ? 'jd-mono' : ''}`}>{buttonText}</span>
+                                        <span className="se-side-code">{buttonText}</span>
                                     </button>
                                 </li>
                             );
