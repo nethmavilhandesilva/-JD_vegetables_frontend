@@ -779,7 +779,8 @@
   .center-form table.se-table tfoot td { background: var(--bg-header-elevated) !important; color: var(--text-primary) !important; }
   .se-code { color: #28526B !important; font-size: 12px; }
   /* All Sales Records: bold text in every cell */
-  .center-form table.se-records-table td { font-weight: 700 !important; }
+  .center-form table.se-records-table td,
+  .center-form .se-table-card table.se-table td { font-weight: 700 !important; }  /* bill being typed: bold too */
   .center-form table.se-table td.se-amber { color: #B45309 !important; }
   .center-form table.se-table td.se-code { color: #28526B !important; }
   .center-form table.se-table td.se-total-cell,
