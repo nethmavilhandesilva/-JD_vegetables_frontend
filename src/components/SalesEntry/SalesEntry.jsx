@@ -1815,7 +1815,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                                 }}
                                                             >
                                                                 <td className="jd-mono">
-                                                                    {sale.bill_no || <span className="se-badge-unbilled">Unbilled</span>}
+                                                                    {sale.bill_no || ''}
                                                                 </td>
 
                                                                 <td style={{ fontWeight: 700 }}>

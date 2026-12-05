@@ -9,6 +9,7 @@ import { A4BillHTML, ThermalBillHTML } from '../BillTemplates';
 import { combineCustomerBillLines } from '../../utils/combineCustomerBillLines';
 import { printHtml } from '../../utils/printHtml';
 import { billKuliya } from '../../utils/billDate';
+import { SHOP_NAME, SHOP_ADDRESS, SHOP_PHONE } from '../../config/shop';
 
 // Accounts (bottom navigation bar)
 //  - Customers: customer codes + full names from the sales table -> full bill details
@@ -215,6 +216,76 @@ export default function AccountsModal({ isOpen, onClose }) {
         () => customerBills.filter(b => (customerTab === 'received' ? b.fullyReceived : !b.fullyReceived)),
         [customerBills, customerTab]
     );
+
+    // ---- Customer statement: only this page (summary + bills table), as a print-out or a PDF ----
+    const esc = (v) => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const statementBody = () => {
+        const open = customerBills.reduce((s, b) => s + b.balance, 0);
+        const owed = Math.max(0, open - availableCredit);
+        const rows = shownCustomerBills.map(b => {
+            const status = b.fullyReceived ? `Settled${b.short > 0.009 ? ` (short ${money(b.short)})` : ''}` : (b.received > 0 ? 'Part paid' : 'Credit');
+            const tags = [b.cashBill && 'Cash', b.loan && 'Loan entry', b.pageBill && 'Customer bill'].filter(Boolean).join(', ');
+            return `<tr><td>${esc(b.date ? String(b.date).slice(0, 10) : '-')}</td><td>${esc(b.billNo || 'Not printed yet')}${tags ? ` <small>(${esc(tags)})</small>` : ''}</td>`
+                + `<td class="r">${money(b.total)}</td><td class="r">${b.received ? money(b.received) : '-'}</td><td class="r">${money(b.balance)}</td><td>${esc(status)}</td></tr>`;
+        }).join('');
+        const tot = shownCustomerBills.reduce((a, b) => ({ t: a.t + b.total, r: a.r + num(b.received), bal: a.bal + b.balance }), { t: 0, r: 0, bal: 0 });
+        return `<style>
+            .cst { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; padding: 18px 22px; font-size: 13px; }
+            .cst h1 { margin: 0; font-size: 22px; text-align: center; }
+            .cst .sub { text-align: center; font-size: 12px; margin: 2px 0 12px; }
+            .cst h2 { font-size: 16px; margin: 0 0 10px; border-bottom: 2px solid #000; padding-bottom: 6px; display: flex; justify-content: space-between; }
+            .cst .sum { display: flex; gap: 12px; margin-bottom: 12px; }
+            .cst .sum div { flex: 1; border: 1px solid #000; padding: 6px 10px; }
+            .cst .sum span { display: block; font-size: 11px; }
+            .cst .sum b { font-size: 15px; }
+            .cst table { width: 100%; border-collapse: collapse; }
+            .cst th, .cst td { border: 1px solid #000 !important; padding: 5px 7px !important; text-align: left; font-weight: bold !important; color: #000 !important; background: #fff !important; font-size: 13px !important; text-transform: none !important; letter-spacing: 0 !important; font-family: Arial, Helvetica, sans-serif !important; }
+            .cst th { background: #e5e5e5 !important; }
+            .cst .r { text-align: right !important; }
+            .cst tfoot td { background: #f2f2f2 !important; }
+        </style>
+        <div class="cst">
+            <h1>${esc(SHOP_NAME)}</h1>
+            <div class="sub">${esc(SHOP_ADDRESS)} | ${esc(SHOP_PHONE)}</div>
+            <h2><span>Customer: ${esc(selectedCode)} - ${customerTab === 'received' ? 'Settled bills' : 'Credit bills'}</span><span>${new Date().toLocaleDateString('en-CA')}</span></h2>
+            <div class="sum">
+                <div><span>Open balance</span><b>Rs. ${money(open)}</b></div>
+                <div><span>Received amount (not used yet)</span><b>Rs. ${money(availableCredit)}</b></div>
+                <div><span>Still owed</span><b>Rs. ${money(owed)}</b></div>
+            </div>
+            <table>
+                <thead><tr><th>Date</th><th>Bill No</th><th class="r">Total (Rs.)</th><th class="r">Received</th><th class="r">Balance</th><th>Status</th></tr></thead>
+                <tbody>${rows || '<tr><td colspan="6" style="text-align:center">No bills</td></tr>'}</tbody>
+                <tfoot><tr><td colspan="2">Total</td><td class="r">${money(tot.t)}</td><td class="r">${money(tot.r)}</td><td class="r">${money(tot.bal)}</td><td></td></tr></tfoot>
+            </table>
+        </div>`;
+    };
+    const printStatement = () => printHtml(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Customer ${esc(selectedCode)}</title>
+        <style>@page { size: A4; margin: 10mm; } body { margin: 0; }</style></head><body>${statementBody()}</body></html>`);
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const downloadStatementPdf = async () => {
+        setPdfBusy(true);
+        // jd-paper keeps the screen theme off this temporary page
+        const holder = document.createElement('div');
+        holder.className = 'jd-paper';
+        holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;';
+        holder.innerHTML = statementBody();
+        document.body.appendChild(holder);
+        try {
+            const html2pdf = (await import('html2pdf.js')).default;
+            await html2pdf().set({
+                margin: [8, 6, 8, 6],
+                filename: `Customer_${selectedCode}_${customerTab === 'received' ? 'settled' : 'credit'}_${new Date().toISOString().slice(0, 10)}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' },
+            }).from(holder.firstElementChild.nextElementSibling || holder).save();
+        } finally {
+            document.body.removeChild(holder);
+            setPdfBusy(false);
+        }
+    };
 
     const openSettle = (b) => {
         setSettleMsg({ type: '', text: '' });
@@ -619,6 +690,13 @@ export default function AccountsModal({ isOpen, onClose }) {
                                     <button type="button" className="btn btn-sm btn-outline-success fw-bold"
                                         onClick={() => { setSettleMsg({ type: '', text: '' }); setReceiptForm({ amount: '', received_date: new Date().toISOString().slice(0, 10), note: '' }); }}>
                                         + {tr('Enter received amount', 'ලැබුණු මුදල ඇතුළත් කරන්න')}
+                                    </button>
+                                    {/* this page only: summary + the bills table */}
+                                    <button type="button" className="btn btn-sm btn-outline-light fw-bold" onClick={printStatement}>
+                                        🖨️ {tr('Print', 'මුද්‍රණය')}
+                                    </button>
+                                    <button type="button" className="btn btn-sm btn-outline-light fw-bold" onClick={downloadStatementPdf} disabled={pdfBusy}>
+                                        📄 {pdfBusy ? '...' : tr('PDF', 'PDF')}
                                     </button>
                                 </div>
 
