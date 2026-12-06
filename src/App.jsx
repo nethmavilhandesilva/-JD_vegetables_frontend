@@ -39,6 +39,7 @@ import SupplierLoanReport from './components/Reports/SupplierLoanReport';
 import SupplierFinalReport from './components/Reports/SupplierFullReport';
 import NewSupplierBillDashboard from './components/NewSupplierBills/NewSupplierBillDashboard';
 import ManualLoansPage from './components/Accounts/ManualLoansPage';
+import StockManagementPage from './components/StockManagement/StockManagementPage';
 import { APP_BASE } from './config/paths';
 
 // Import Layout
@@ -295,6 +296,23 @@ export default function App() {
                                 setPrintMode={setPrintMode}
                             >
                                 <GrnEntryForm />
+                            </Layout>
+                        </ProtectedRoute>
+                    }
+                />
+
+                {/* STOCK MANAGEMENT (bottom bar): sold vs bought per supplier + item */}
+                <Route
+                    path="/stock-management"
+                    element={
+                        <ProtectedRoute>
+                            <Layout 
+                                billSize={billSize} 
+                                handleBillSizeChange={handleBillSizeChange}
+                                printMode={printMode}
+                                setPrintMode={setPrintMode}
+                            >
+                                <StockManagementPage />
                             </Layout>
                         </ProtectedRoute>
                     }
