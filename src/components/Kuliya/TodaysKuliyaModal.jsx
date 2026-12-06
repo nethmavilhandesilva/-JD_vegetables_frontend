@@ -4,15 +4,14 @@ import { tr } from '../../i18n/language';
 import { billDate } from '../../utils/billDate';
 import { printHtml } from '../../utils/printHtml';
 
-// Today's Bag Cost (Master Files): the day's total bag cost (kuliya) and the workers who share it,
-// with each one's salary, saved per day (kuliya_workers). A new day starts from the last saved names.
+// Today's Bag Cost (Master Files): the day's total bag cost (kuliya), and the workers with each one's
+// salary typed in (no calculations), saved per day (kuliya_workers). A new day starts from the last saved names.
 
 const num = (v) => {
     const n = parseFloat(v);
     return Number.isFinite(n) ? n : 0;
 };
 const money = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const round2 = (v) => Math.round(v * 100) / 100;
 const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const apiError = (err) => {
     const errors = err?.response?.data?.errors;
@@ -62,9 +61,6 @@ const TodaysKuliyaModal = ({ isOpen, onClose }) => {
 
     const named = workers.filter((w) => w.name.trim());
     const count = named.length;
-    const perPerson = count > 0 ? total / count : 0;
-    const paidOut = named.reduce((s, w) => s + num(w.salary), 0);
-    const left = round2(total - paidOut);
 
     const change = (i, key, value) => {
         setWorkers((list) => list.map((w, n) => (n === i ? { ...w, [key]: value } : w)));
@@ -74,13 +70,6 @@ const TodaysKuliyaModal = ({ isOpen, onClose }) => {
     const addWorker = () => { setWorkers((list) => [...list, emptyWorker()]); setDirty(true); };
     const removeWorker = (i) => {
         setWorkers((list) => (list.length > 1 ? list.filter((_, n) => n !== i) : [emptyWorker()]));
-        setDirty(true);
-    };
-    // Give every named worker an equal share of today's bag cost
-    const shareEqually = () => {
-        if (count === 0) return;
-        const share = round2(total / count);
-        setWorkers((list) => list.map((w) => (w.name.trim() ? { ...w, salary: String(share) } : w)));
         setDirty(true);
     };
 
@@ -128,10 +117,7 @@ const TodaysKuliyaModal = ({ isOpen, onClose }) => {
   <div class="amount">${tr('Rs.', 'රු.')} ${money(total)}</div>
   <div>${tr('Total Bag Cost', 'මුළු මලු වියදම')} · ${tr('Transactions', 'ගනුදෙනු')}: ${recordCount}</div>
   ${count ? `<table><thead><tr><th>#</th><th>${tr('Worker', 'සේවකයා')}</th><th class="r">${tr('Salary (Rs.)', 'වැටුප (රු.)')}</th></tr></thead>
-  <tbody>${rows}</tbody>
-  <tfoot><tr><td colspan="2">${tr('Paid out', 'ගෙවූ')}</td><td class="r">${money(paidOut)}</td></tr>
-  <tr><td colspan="2">${tr('Left', 'ඉතිරි')}</td><td class="r">${money(left)}</td></tr></tfoot></table>
-  <div class="small">${tr('Equal share', 'සමාන කොටස')}: ${tr('Rs.', 'රු.')} ${money(perPerson)} × ${count}</div>` : ''}
+  <tbody>${rows}</tbody></table>` : ''}
 </div></body></html>`);
     };
 
@@ -171,10 +157,6 @@ const TodaysKuliyaModal = ({ isOpen, onClose }) => {
 
                                 <div className="d-flex justify-content-between align-items-end mb-2">
                                     <h6 className="fw-bold mb-0">👥 {tr('Workers', 'සේවකයින්')} ({count})</h6>
-                                    <button type="button" className="btn btn-sm btn-outline-success fw-bold" disabled={count === 0 || total <= 0} onClick={shareEqually}
-                                        title={tr("Give every worker an equal share of today's bag cost", 'සෑම සේවකයෙකුටම සමාන කොටසක් දෙන්න')}>
-                                        {tr('Share equally', 'සමානව බෙදන්න')}
-                                    </button>
                                 </div>
                                 {copiedFrom && (
                                     <div className="small text-muted mb-2">
@@ -211,19 +193,7 @@ const TodaysKuliyaModal = ({ isOpen, onClose }) => {
                                         ))}
                                     </tbody>
                                 </table>
-                                <button type="button" className="btn btn-sm btn-outline-secondary fw-bold mb-3" onClick={addWorker}>+ {tr('Add worker', 'සේවකයෙකු එක් කරන්න')}</button>
-
-                                <div className="row g-2 text-center small">
-                                    <div className="col-4"><div className="p-2 rounded" style={{ backgroundColor: '#e8f5e9' }}>
-                                        <div className="text-muted">{tr('Equal share', 'සමාන කොටස')}</div><div className="fw-bold fs-6" style={{ color: '#b45309' }}>{money(perPerson)}</div>
-                                    </div></div>
-                                    <div className="col-4"><div className="p-2 rounded bg-light">
-                                        <div className="text-muted">{tr('Paid out', 'ගෙවූ')}</div><div className="fw-bold fs-6">{money(paidOut)}</div>
-                                    </div></div>
-                                    <div className="col-4"><div className="p-2 rounded bg-light">
-                                        <div className="text-muted">{tr('Left', 'ඉතිරි')}</div><div className={`fw-bold fs-6 ${left < 0 ? 'text-danger' : ''}`}>{money(left)}</div>
-                                    </div></div>
-                                </div>
+                                <button type="button" className="btn btn-sm btn-outline-secondary fw-bold mb-1" onClick={addWorker}>+ {tr('Add worker', 'සේවකයෙකු එක් කරන්න')}</button>
 
                                 {msg && <div role="alert" className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
                                 {recordCount === 0 && (
