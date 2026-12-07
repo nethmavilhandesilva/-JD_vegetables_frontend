@@ -201,8 +201,8 @@ export default function StockManagementPage() {
                             value={search} onChange={e => setSearch(e.target.value)} />
                     </div>
                     <div className="ms-auto" style={{ fontSize: 12, color: '#98C7DF', maxWidth: 420 }}>
-                        {tr('Type the goods bought, then press Enter. Difference = bought − sold. Click a difference to write what will be done with the balance.',
-                            'මිලදී ගත් ප්‍රමාණය ටයිප් කර Enter ඔබන්න. වෙනස = මිලදී ගත් − විකුණූ. ශේෂය සමඟ කරන දේ ලිවීමට වෙනස ක්ලික් කරන්න.')}
+                        {tr('Type the packs bought, then press Enter. Difference = bought − sold. Click a difference to write what will be done with the balance.',
+                            'මිලදී ගත් මලු ගණන ටයිප් කර Enter ඔබන්න. වෙනස = මිලදී ගත් − විකුණූ. ශේෂය සමඟ කරන දේ ලිවීමට වෙනස ක්ලික් කරන්න.')}
                     </div>
                 </div>
                 {msg && <div className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
@@ -217,17 +217,15 @@ export default function StockManagementPage() {
                                 <th>{tr('Item Name', 'අයිතම නම')}</th>
                                 <th className="num">{tr('Sold (kg)', 'විකුණූ (kg)')}</th>
                                 <th className="num">{tr('Sold Packs', 'විකුණූ මලු')}</th>
-                                <th className="num">{tr('Bought (kg)', 'මිලදී ගත් (kg)')}</th>
                                 <th className="num">{tr('Bought Packs', 'මිලදී ගත් මලු')}</th>
-                                <th className="num">{tr('Difference (kg)', 'වෙනස (kg)')}</th>
                                 <th className="num">{tr('Difference Packs', 'වෙනස මලු')}</th>
                                 <th>{tr('What to do with the balance', 'ශේෂය සමඟ කරන දේ')}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {loading && <tr><td colSpan={9} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
+                            {loading && <tr><td colSpan={7} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
                             {!loading && groups.length === 0 && (
-                                <tr><td colSpan={9} className="text-center py-4">{tr('No sales for this period.', 'මෙම කාලය සඳහා විකුණුම් නැත.')}</td></tr>
+                                <tr><td colSpan={7} className="text-center py-4">{tr('No sales for this period.', 'මෙම කාලය සඳහා විකුණුම් නැත.')}</td></tr>
                             )}
                             {!loading && groups.map(([sup, items]) => {
                                 const soldW = items.reduce((s, r) => s + r.sold_weight, 0);
@@ -238,12 +236,11 @@ export default function StockManagementPage() {
                                             <td colSpan={2}>{tr('Supplier', 'සැපයුම්කරු')}: {sup} <span style={{ fontWeight: 500, color: '#98C7DF' }}>({items.length} {tr('items', 'අයිතම')})</span></td>
                                             <td className="num">{qty(soldW)}</td>
                                             <td className="num">{qty(soldP)}</td>
-                                            <td colSpan={5}></td>
+                                            <td colSpan={3}></td>
                                         </tr>
                                         {items.map(r => {
                                             const k = rowKey(r);
-                                            const dW = diffOf(r.bought_weight, r.sold_weight);
-                                            const dP = diffOf(r.bought_packs, r.sold_packs);
+                                                                                        const dP = diffOf(r.bought_packs, r.sold_packs);
                                             return (
                                                 <tr key={k}>
                                                     <td style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>{r.item_code}</td>
@@ -251,22 +248,16 @@ export default function StockManagementPage() {
                                                     <td className="num">{qty(r.sold_weight)}</td>
                                                     <td className="num">{qty(r.sold_packs)}</td>
                                                     <td className="num">
-                                                        <input className="sm-in" type="number" step="any" min="0" placeholder="0.00" aria-label={`${tr('Bought (kg)', 'මිලදී ගත් (kg)')} ${sup} ${r.item_code}`}
-                                                            value={typed(r, 'bought_weight')} onChange={e => setTyped(r, 'bought_weight', e.target.value)}
-                                                            onBlur={() => commit(r, 'bought_weight')} onKeyDown={enterToSave} />
-                                                    </td>
-                                                    <td className="num">
                                                         <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${tr('Bought Packs', 'මිලදී ගත් මලු')} ${sup} ${r.item_code}`}
                                                             value={typed(r, 'bought_packs')} onChange={e => setTyped(r, 'bought_packs', e.target.value)}
                                                             onBlur={() => commit(r, 'bought_packs')} onKeyDown={enterToSave} />
                                                     </td>
-                                                    <td className="num">{diffCell(r, dW, ' kg')}</td>
                                                     <td className="num">{diffCell(r, dP, '')}</td>
                                                     <td>
                                                         {savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span>
                                                             : r.description
                                                                 ? <div className="sm-note" title={r.description} onClick={() => setNote({ row: r, text: r.description })}>{r.description}</div>
-                                                                : (dW !== null || dP !== null) && (
+                                                                : dP !== null && (
                                                                     <button type="button" className="btn btn-link btn-sm p-0 fw-semibold" style={{ color: '#02689C' }} onClick={() => setNote({ row: r, text: '' })}>
                                                                         + {tr('Add note', 'සටහනක් එක් කරන්න')}
                                                                     </button>
@@ -289,8 +280,7 @@ export default function StockManagementPage() {
                         <h5 style={{ color: '#F2FAFD', fontWeight: 700, marginBottom: 4 }}>{tr('Remaining balance', 'ඉතිරි ශේෂය')}</h5>
                         <div style={{ fontSize: 13, color: '#CBE6F4', marginBottom: 12 }}>
                             {note.row.supplier_code} · {note.row.item_code} {note.row.item_name ? `(${note.row.item_name})` : ''}
-                            {diffOf(note.row.bought_weight, note.row.sold_weight) !== null && <> · {tr('Difference', 'වෙනස')}: <b>{qty(diffOf(note.row.bought_weight, note.row.sold_weight))} kg</b></>}
-                            {diffOf(note.row.bought_packs, note.row.sold_packs) !== null && <> · <b>{qty(diffOf(note.row.bought_packs, note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
+                            {diffOf(note.row.bought_packs, note.row.sold_packs) !== null && <> · {tr('Difference', 'වෙනස')}: <b>{qty(diffOf(note.row.bought_packs, note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
                         </div>
                         <label className="sm-label" htmlFor="sm-note" style={{ display: 'block', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: '#CBE6F4', marginBottom: 5 }}>
                             {tr('What will be done with the balance', 'ශේෂය සමඟ කරන දේ')}
