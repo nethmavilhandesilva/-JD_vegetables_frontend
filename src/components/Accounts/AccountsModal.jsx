@@ -646,7 +646,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                 return (
                                                     <tr key={c.customer_code} className="clickable" onClick={() => go('customer', c.customer_code)}>
                                                         <td className="fw-bold text-primary">
-                                                            {c.customer_code}
+                                                            <span style={{ fontSize: '1.2rem' }}>{c.customer_code}</span>
                                                             {alsoOther && (
                                                                 <span className={`badge ms-2 ${customerTab === 'received' ? 'bg-danger' : 'bg-success'}`} style={{ fontSize: '0.65rem' }}>
                                                                     {customerTab === 'received' ? tr('also has credit', 'ණයද ඇත') : tr('some bills settled', 'බිල්පත් කිහිපයක් පියවා ඇත')}

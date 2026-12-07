@@ -838,11 +838,13 @@
   .right-sidebar li > button.se-side-item .se-side-pill { color: var(--text-secondary) !important; }
   .left-sidebar li > button.se-side-item .se-side-pending,
   .right-sidebar li > button.se-side-item .se-side-pending > span:first-child { color: var(--text-secondary) !important; }
+  .left-sidebar li > button.se-side-item .se-side-amt,
+  .right-sidebar li > button.se-side-item .se-side-amt { color: #7CE2F7 !important; }
   .se-side-item-main, .se-side-item-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
   /* same text as the Supplier Report side lists: normal font, 15px, bold */
   .se-side-code { font-family: inherit; font-size: 15px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .se-side-time { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
-  .se-side-amt { font-size: 12px; font-weight: 700; color: #7CE2F7; white-space: nowrap; }
+  .se-side-amt { font-size: 13px; font-weight: 700; color: #7CE2F7 !important; white-space: nowrap; }
   .se-side-pill { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text-secondary); white-space: nowrap; }
   .se-side-pending { font-size: 11px; color: var(--text-muted); }
   .se-side-pending .se-side-amt { color: #FFB347; }

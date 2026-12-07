@@ -322,6 +322,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                     >
                                         {/* Printed: customer-bill no; unprinted: customer code only */}
                                         <span className="se-side-code">{buttonText}</span>
+                                        <span className="se-side-amt jd-mono">Rs. {formatDecimal(item.total)}</span>
                                     </button>
                                 </li>
                             );
