@@ -33,8 +33,9 @@ const statusText = (status) => ({
 const dueStyles = `
     .table tbody tr.chq-due > td { background-color: #2E8B57 !important; color: #fff !important; box-shadow: none !important; border-color: rgba(255,255,255,.25) !important; }
     .table tbody tr.chq-due > td .btn-link { color: #fff !important; }
+    .badge.chq-given { background-color: #6D3FB5 !important; color: #fff !important; }
 `;
-const statusBadge = { cash: 'bg-success', bank: 'bg-primary', given: 'bg-secondary', credited: 'bg-success', returned: 'bg-danger' };
+const statusBadge = { cash: 'bg-success', bank: 'bg-primary', given: 'chq-given', credited: 'bg-success', returned: 'bg-danger' };
 
 /** The status dropdown on the Cheques page. "Given to" first asks for the person's name. */
 function StatusPicker({ cheque, onSave }) {
