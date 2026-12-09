@@ -191,7 +191,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globa
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { font-family: 'Arial', sans-serif; background: white; }
             /* Solid black ink on paper: Arial Bold with a thin outline (Iskoola Pota's English letters are thin, so bills printed faint) */
-            body, body * { font-family: Arial, 'Helvetica Neue', 'Noto Sans Sinhala', 'Iskoola Pota', sans-serif !important; color: #000 !important; font-weight: 700 !important; -webkit-text-stroke: 0.4px #000; }
+            body, body * { font-family: Arial, 'Helvetica Neue', 'Noto Sans Sinhala', 'Iskoola Pota', sans-serif !important; color: #000 !important; font-weight: 700 !important; -webkit-text-stroke: 0.1px #000; }
             .receipt-main { width: ${receiptMaxWidth}; margin: 0 auto; padding: 5px; }
             @media print {
                 /* Small top margin so the printer does not cut off the shop name */
@@ -602,7 +602,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
             margin: 0;
         }
         /* Solid black ink on paper: Arial Bold with a thin outline (Iskoola Pota's English letters are thin, so bills printed faint) */
-        body, body * { font-family: Arial, 'Helvetica Neue', 'Noto Sans Sinhala', 'Iskoola Pota', sans-serif !important; color: #000 !important; font-weight: 700 !important; -webkit-text-stroke: 0.4px #000; }
+        body, body * { font-family: Arial, 'Helvetica Neue', 'Noto Sans Sinhala', 'Iskoola Pota', sans-serif !important; color: #000 !important; font-weight: 700 !important; -webkit-text-stroke: 0.1px #000; }
 
         .receipt-container { 
             width: ${styles.containerWidth}; 
