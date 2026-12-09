@@ -13,7 +13,7 @@ export const SUPPLIER_BILL_INK_CSS = `
     font-family: Arial, 'Helvetica Neue', 'Noto Sans Sinhala', 'Iskoola Pota', sans-serif !important;
     color: #000 !important;
     font-weight: 700 !important;
-    -webkit-text-stroke: 0.3px #000;
+    -webkit-text-stroke: 0.4px #000;
 }
 /* Advance / Hire lines: bold but a little lighter than before (no extra-heavy weight, thin outline) */
 .sb-ink .sb-charges, .sb-ink .sb-charges *, .bill-border .sb-charges, .bill-border .sb-charges * {
