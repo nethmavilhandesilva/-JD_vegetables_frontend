@@ -24,7 +24,7 @@ export const SUPPLIER_BILL_INK_CSS = `
 // Advance and Hire on every supplier bill: bold black text (no box), so
 // the amounts taken off the bill stand out. `lines` = [[label, amountText], ...].
 // Returns one table row (colspan 2) for the thermal-style bills.
-export const supplierChargesBoxRow = (lines, { fontSize = '15px' } = {}) => `
+export const supplierChargesBoxRow = (lines, { fontSize = '13px' } = {}) => `
         <tr>
           <td colspan="2" style="padding-top:6px;">
             <div class="sb-charges" style="color:#000;">
@@ -372,8 +372,8 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
                 ${grandTotalPackCost > 0 ? `<div class="total-row"><span>${tr('Bags', 'මලු')}:</span><span>${tr('Rs.', 'රු.')} ${formatNumber(grandTotalPackCost)}</span></div>` : ''}
                 ${showBagCostLine(supplierDetails) ? `<div class="total-row"><span>${tr('Bag Cost', 'මලු වියදම')}:</span><span>${tr('Rs.', 'රු.')} +${formatNumber(grandKuliya)}</span></div>` : ''}
                 <div class="sb-charges" style="color: #000 !important;">
-                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-size: 0.9em;"><span style="color: #000 !important;">${tr('Advance', 'අත්තිකාරම්')}:</span><span style="color: #000 !important;">${tr('Rs.', 'රු.')} -${formatNumber(grandAdvanceAmount)}</span></div>
-                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-size: 0.9em;"><span style="color: #000 !important;">${tr('Hire', 'කුලී')}:</span><span style="color: #000 !important;">${tr('Rs.', 'රු.')} -${formatNumber(hireAmount)}</span></div>
+                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-size: 0.8em;"><span style="color: #000 !important;">${tr('Advance', 'අත්තිකාරම්')}:</span><span style="color: #000 !important;">${tr('Rs.', 'රු.')} -${formatNumber(grandAdvanceAmount)}</span></div>
+                    <div style="display: flex; justify-content: space-between; color: #000 !important; font-size: 0.8em;"><span style="color: #000 !important;">${tr('Hire', 'කුලී')}:</span><span style="color: #000 !important;">${tr('Rs.', 'රු.')} -${formatNumber(hireAmount)}</span></div>
                 </div>
                 ${deductionValue > 0 ? `<div class="total-row"><span>${tr('Deductions', 'අඩු කිරීම්')}${deductionNote ? ` (${deductionNote})` : ''}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(deductionValue)}</span></div>` : ''}
                 ${grandPaidAmount > 0 ? `<div class="total-row"><span>${tr('Paid Amount', 'ගෙවූ මුදල')}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(grandPaidAmount)}</span></div>` : ''}
