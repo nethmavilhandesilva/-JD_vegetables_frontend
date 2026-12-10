@@ -1,6 +1,7 @@
 import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n/language';
 import { billDate, billKuliya, showBagCostLine } from '../utils/billDate';
+import { supplierPackSheet } from '../utils/supplierBillPrint';
 // src/components/BillTemplates.jsx
 
 // Small "Credit" / "Cash" note at the bottom of the bill. paymentType 'Y' = credit,
@@ -16,57 +17,16 @@ const paymentLabel = (paymentType, salesData = []) => {
     return '';
 };
 
-// Pack by pack: a separate page printed after the bill, listing every pack of each item
-// with its weight and amount (only items entered as more than one pack). The bill itself
-// stays as is: one line per item.
-const packDetailsPage = (salesData, billNo, customerName, width) => {
-    const lines = salesData.filter(s => Array.isArray(s.pack_weights) && s.pack_weights.length > 1);
-    if (lines.length === 0) return '';
-    const fmt = (w) => (parseFloat(w) || 0).toFixed(2);
-    const money = (v) => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const cell = 'border:1px solid #000; padding:3px 3px;';
-    const rows = lines.map(s => {
-        const linePrice = parseFloat(s.price_per_kg) || 0;
-        const prices = Array.isArray(s.pack_prices) ? s.pack_prices : s.pack_weights.map(() => linePrice);
-        const amounts = Array.isArray(s.pack_amounts) ? s.pack_amounts : s.pack_weights.map((w, j) => (parseFloat(w) || 0) * prices[j]);
-        const packRows = s.pack_weights.map((w, j) => `
-            <tr>
-                <td style="${cell}">${j === 0 ? (s.item_name || s.item_code || '') : ''}</td>
-                <td style="${cell} text-align:center;">${j + 1}</td>
-                <td style="${cell} text-align:right;">${fmt(w)}</td>
-                <td style="${cell} text-align:right;">${money(prices[j])}</td>
-                <td style="${cell} text-align:right;">${money(amounts[j])}</td>
-            </tr>`).join('');
-        const totalWeight = s.pack_weights.reduce((a, w) => a + (parseFloat(w) || 0), 0);
-        const totalAmount = amounts.reduce((a, v) => a + (parseFloat(v) || 0), 0);
-        return `${packRows}
-            <tr style="font-weight:bold;">
-                <td style="${cell}">${tr('Total', 'එකතුව')}</td>
-                <td style="${cell} text-align:center;">${s.pack_weights.length}</td>
-                <td style="${cell} text-align:right;">${fmt(totalWeight)}</td>
-                <td style="${cell}"></td>
-                <td style="${cell} text-align:right;">${money(totalAmount)}</td>
-            </tr>`;
-    }).join('');
-    return `
-    <div style="page-break-before:always; break-before:page; width:${width}; margin:0 auto; padding:5px; font-family:Arial,sans-serif; color:#000;">
-        <div style="text-align:center; font-size:16px; font-weight:bold;">${SHOP_NAME} (${SHOP_STALL_NO})</div>
-        <div style="text-align:center; font-size:14px; font-weight:bold; margin:4px 0;">${tr('Pack details', 'මලු විස්තර')}</div>
-        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:bold; margin-bottom:6px;">
-            <span>${tr('Bill No', 'බිල් අංකය')}: ${billNo}</span>
-            <span>${(customerName || '').toUpperCase()}</span>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:12px;">
-            <thead><tr style="font-weight:bold;">
-                <th style="${cell} text-align:left;">${tr('Item', 'භාණ්ඩය')}</th>
-                <th style="${cell} text-align:center;">${tr('Pack', 'මල්ල')}</th>
-                <th style="${cell} text-align:right;">${tr('Kg', 'කිලෝ')}</th>
-                <th style="${cell} text-align:right;">${tr('Price', 'මිල')}</th>
-                <th style="${cell} text-align:right;">${tr('Amount', 'මුදල')}</th>
-            </tr></thead>
-            <tbody>${rows}</tbody>
-        </table>
-    </div>`;
+// Pack sheet: a separate page printed after the bill, in the same format as the supplier bill's
+// pack sheet (one column of pack weights per item, total and pack count at the bottom).
+// Printed only when an item was entered as more than one pack. The bill itself stays one line per item.
+const packDetailsPage = (salesData, billNo, customerName, width, date) => {
+    if (!salesData.some(s => Array.isArray(s.pack_weights) && s.pack_weights.length > 1)) return '';
+    let id = 0;
+    const records = salesData.flatMap(s => (Array.isArray(s.pack_weights) && s.pack_weights.length ? s.pack_weights : [s.weight])
+        .map(w => ({ id: ++id, item_name: s.item_name || s.item_code || '', weight: w })));
+    const sheet = supplierPackSheet(records, { supplier: customerName, billNo, date, width });
+    return sheet ? `<div style="page-break-before:always; break-before:page;">${sheet}</div>` : '';
 };
 
 // printDate: date printed on the bill ('YYYY-MM-DD', e.g. the bill date on New Bills); default the working date
@@ -297,7 +257,7 @@ ${showBagCostLine(salesData) ? `<tr>
             </div>
             ${payment ? `<div style="text-align:center; font-size:12px; font-weight:bold; margin-top:6px;">${payment}</div>` : ''}
         </div>
-        ${packDetailsPage(salesData, billNo, customerName, receiptMaxWidth)}
+        ${packDetailsPage(salesData, billNo, customerName, receiptMaxWidth, date)}
     </body>
     </html>`;
 };
@@ -745,7 +705,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
 </head>
 <body>
     ${allPagesHTML}
-    ${packDetailsPage(salesData, billNo, customerName, styles.containerWidth)}
+    ${packDetailsPage(salesData, billNo, customerName, styles.containerWidth, date)}
 </body>
 </html>`;
 };
