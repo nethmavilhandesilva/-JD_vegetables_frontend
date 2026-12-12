@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { SHOP_NAME, SHOP_PHONE, SHOP_ADDRESS, SHOP_STALL_NO } from '../../config/shop';
 import { STORAGE_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
+import BillDatePicker from '../BillDatePicker';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n/language';
 import { buildSupplierA4Bill, buildSupplierThermalBill } from '../../utils/supplierBillPrint';
@@ -2100,11 +2101,9 @@ const SupplierReport = () => {
                         <label htmlFor="supplier-bills-date" style={{ color: historyDate ? '#111' : 'white', fontSize: '0.9rem', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                             {historyDate ? tr('Bills of', 'බිල්පත්') : tr('Date', 'දිනය')}:
                         </label>
-                        <input id="supplier-bills-date" type="date" value={historyDate}
-                            max={new Date(Date.now() - 86400000).toISOString().slice(0, 10)}
-                            onChange={(e) => changeHistoryDate(e.target.value)}
-                            title={tr("Show the supplier bills of an earlier day (sales history)", 'පෙර දිනයක සැපයුම්කරු බිල්පත් පෙන්වන්න (විකුණුම් ඉතිහාසය)')}
-                            style={{ padding: '4px 6px', borderRadius: '4px', border: 'none', fontWeight: 'bold', backgroundColor: historyDate ? '#fef3c7' : 'white', color: 'black' }} />
+                        <BillDatePicker id="supplier-bills-date" type="supplier" value={historyDate} onChange={changeHistoryDate}
+                            unprinted={!!historyDate && !isLoading && summary.unprinted.length > 0}
+                            title={tr("Show the supplier bills of an earlier day (sales history)", 'පෙර දිනයක සැපයුම්කරු බිල්පත් පෙන්වන්න (විකුණුම් ඉතිහාසය)')} />
                         {historyDate && (
                             <button type="button" onClick={() => changeHistoryDate('')}
                                 style={{ padding: '4px 10px', borderRadius: '4px', border: 'none', backgroundColor: '#111', color: '#fef3c7', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>

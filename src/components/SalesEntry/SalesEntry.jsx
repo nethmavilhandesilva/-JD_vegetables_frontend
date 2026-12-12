@@ -9,6 +9,7 @@ import ImagePreviewModal from '../ImagePreviewModal';
 import { SHOP_PHONE } from '../../config/shop';
 import { BACKEND_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
+import BillDatePicker from '../BillDatePicker';
 import { billKuliya } from '../../utils/billDate';
 import { combineCustomerBillLines, enteredWeight } from '../../utils/combineCustomerBillLines';
 import PrintPreviewDialog from '../PrintPreviewDialog';
@@ -2937,11 +2938,9 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                             </div>
                                             {/* Date filter: show an earlier day's bills from sales history */}
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <input type="date" tabIndex={-1} value={historyDate}
-                                                    max={new Date(Date.now() - 86400000).toISOString().slice(0, 10)}
-                                                    onChange={(e) => changeHistoryDate(e.target.value)}
-                                                    title={tr('Show the bills of an earlier day (sales history)', 'පෙර දිනයක බිල්පත් පෙන්වන්න (විකුණුම් ඉතිහාසය)')}
-                                                    className="jd-mono" style={{ height: '38px', borderRadius: '0.6rem', border: `1px solid ${historyDate ? '#f59e0b' : 'rgba(144,224,239,0.36)'}`, padding: '0 10px', fontWeight: 600, backgroundColor: historyDate ? '#fef3c7' : '#DCEFF8', color: '#08273A' }} />
+                                                <BillDatePicker type="customer" tabIndex={-1} value={historyDate} onChange={changeHistoryDate}
+                                                    unprinted={!!historyDate && !historyLoading && unprintedSales.length > 0}
+                                                    title={tr('Show the bills of an earlier day (sales history)', 'පෙර දිනයක බිල්පත් පෙන්වන්න (විකුණුම් ඉතිහාසය)')} />
                                                 {historyDate && (
                                                     <button type="button" tabIndex={-1} onClick={() => changeHistoryDate('')}
                                                         style={{ height: '32px', padding: '0 10px', borderRadius: '6px', border: 'none', backgroundColor: '#f59e0b', color: 'black', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>
