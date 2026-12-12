@@ -4,9 +4,9 @@ import api from '../api';
 import { tr } from '../i18n/language';
 
 // Date filter of Billing and Supplier Bills: pick an earlier day. Days that still have unprinted
-// bills are red (the browser's own calendar cannot colour single days).
+// bills have a small red dot (the browser's own calendar cannot mark single days).
 //  - type: 'customer' (Billing) or 'supplier' (Supplier Bills)
-//  - unprinted: the day shown has unprinted bills now, so the field itself is red too
+//  - unprinted: the day shown has unprinted bills now, so the field has the dot too
 
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -16,7 +16,7 @@ const WIDTH = 284;
 const styles = `
     .bdp-field { display:inline-flex; align-items:center; gap:10px; height:38px; padding:0 12px; border-radius:10px; border:1px solid rgba(144,224,239,.36); background:#DCEFF8; color:#08273A; font-weight:700; font-size:14px; white-space:nowrap; cursor:pointer; }
     .bdp-field.is-picked { background:#FEF3C7; border-color:#F59E0B; }
-    .bdp-field.is-red { background:#D92D20; border-color:#D92D20; color:#fff; }
+    .bdp-field.has-dot::before { content:''; width:8px; height:8px; border-radius:50%; background:#D92D20; flex:none; }
     .bdp-pop { position:fixed; z-index:2000; width:${WIDTH}px; padding:12px; border-radius:14px; background:#fff; color:#0A2E44; border:1px solid #B8D5E3; box-shadow:0 16px 40px rgba(5,25,38,.4); }
     .bdp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-weight:700; font-size:15px; }
     .bdp-pop .bdp-nav { position:relative; width:34px; height:32px; border:0; border-radius:8px; background:#E6F2F8; color:#0A2E44; font-size:18px; line-height:1; cursor:pointer; }
@@ -24,14 +24,13 @@ const styles = `
     .bdp-dot { position:absolute; top:3px; right:3px; width:8px; height:8px; border-radius:50%; background:#D92D20; }
     .bdp-grid { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; }
     .bdp-dow { text-align:center; font-size:11px; font-weight:600; color:#5B7483; padding:3px 0; }
-    .bdp-pop .bdp-day { height:34px; border:2px solid transparent; border-radius:8px; background:transparent; color:#0A2E44; font-size:14px; font-weight:600; cursor:pointer; padding:0; }
+    .bdp-pop .bdp-day { position:relative; height:34px; border:2px solid transparent; border-radius:8px; background:transparent; color:#0A2E44; font-size:14px; font-weight:600; cursor:pointer; padding:0; }
     .bdp-pop .bdp-day:hover:not(:disabled) { background:#D6EAF4; }
     .bdp-pop .bdp-day:disabled { color:#A9BAC4; cursor:default; }
-    .bdp-pop .bdp-day.is-red { background:#D92D20; color:#fff; }
-    .bdp-pop .bdp-day.is-red:hover:not(:disabled) { background:#B42318; }
+    .bdp-pop .bdp-day.has-dot::after { content:''; position:absolute; left:50%; bottom:1px; width:6px; height:6px; margin-left:-3px; border-radius:50%; background:#D92D20; }
     .bdp-pop .bdp-day.is-sel { border-color:#0E4766; }
     .bdp-foot { display:flex; align-items:center; gap:7px; margin-top:9px; font-size:12px; color:#3F5C6C; }
-    .bdp-key { width:12px; height:12px; border-radius:3px; background:#D92D20; flex:none; }
+    .bdp-key { width:8px; height:8px; border-radius:50%; background:#D92D20; flex:none; }
 `;
 
 export default function BillDatePicker({ value, onChange, type, unprinted = false, id, title, tabIndex }) {
@@ -50,7 +49,7 @@ export default function BillDatePicker({ value, onChange, type, unprinted = fals
         setOpen(true);
     };
 
-    // Read again every time it opens, so bills printed meanwhile are no longer red
+    // Read again every time it opens, so days printed meanwhile lose their dot
     useEffect(() => {
         if (!open) return undefined;
         let cancelled = false;
@@ -97,7 +96,7 @@ export default function BillDatePicker({ value, onChange, type, unprinted = fals
         <>
             <style>{styles}</style>
             <button ref={fieldRef} id={id} type="button" tabIndex={tabIndex} title={title} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}
-                className={`bdp-field ${value ? (unprinted ? 'is-red' : 'is-picked') : ''}`}>
+                className={`bdp-field ${value ? `is-picked ${unprinted ? 'has-dot' : ''}` : ''}`}>
                 {value ? value.split('-').reverse().join('/') : 'dd/mm/yyyy'}
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5" /><path d="M1.5 6h13M5 1v3M11 1v3" /></svg>
             </button>
@@ -121,7 +120,7 @@ export default function BillDatePicker({ value, onChange, type, unprinted = fals
                             const note = bills ? tr(`${bills} unprinted`, `මුද්‍රණය නොකළ ${bills}`) : undefined;
                             return (
                                 <button key={date} type="button" disabled={date > max} title={note} aria-label={note ? `${date}, ${note}` : date}
-                                    className={`bdp-day ${bills ? 'is-red' : ''} ${date === value ? 'is-sel' : ''}`}
+                                    className={`bdp-day ${bills ? 'has-dot' : ''} ${date === value ? 'is-sel' : ''}`}
                                     onClick={() => { setOpen(false); onChange(date); }}>
                                     {i + 1}
                                 </button>
