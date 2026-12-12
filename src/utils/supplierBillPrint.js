@@ -114,8 +114,18 @@ export const supplierPackDetailsPage = (billLines, { supplier, billNo, date, wid
 
 
 // Page 2 of the supplier bill (pack sheet): only the weights of the records, one column per
-// item name; an item with more weights than fit down the page carries on in the next column on
-// the same page. Printed when an item has more than one record. Page 1 stays the bill alone.
+// item name; an item with more weights than fit down the page carries on in the next column.
+// Columns that would start too low on the paper go on another paper (its own heading, "1 / 2"),
+// except on roll paper (width in px / in), which has no page end. Printed when an item has more than one record. Page 1 stays the bill alone.
+const SHEET_BODY_MM = 104; // room under the heading of one quarter-A4 paper (105 x 148 mm)
+const MM = 96 / 25.4; // px
+let measureContext = null;
+const boldTextWidth = (text, size) => {
+    measureContext = measureContext || document.createElement('canvas').getContext('2d');
+    measureContext.font = `bold ${size}px Arial, sans-serif`;
+    return measureContext.measureText(text).width;
+};
+
 export const supplierPackSheet = (records = [], { supplier, billNo, date, width = '105mm', rowsPerColumn = 20 } = {}) => {
     const columns = [];
     records.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach((r) => {
@@ -133,29 +143,57 @@ export const supplierPackSheet = (records = [], { supplier, billNo, date, width 
             chunks.push({ name: c.name, cont: i > 0, weights: c.weights.slice(i, i + rowsPerColumn), total: last ? c.weights.reduce((x, w) => x + w, 0) : null, count: c.weights.length });
         }
     });
+    // Width (px) and height (mm) of each printed column, to know where the paper is full
+    chunks.forEach((ch) => {
+        const texts = [...ch.weights.map(n), ...(ch.total != null ? [n(ch.total), `${ch.count} ${tr('packs', 'මලු')}`] : [])];
+        ch.title = `${ch.name}${ch.cont ? ' ›' : ''}`;
+        ch.width = Math.ceil(Math.max(14 * MM, Math.min(24 * MM, boldTextWidth(ch.title, 10) + 13), ...texts.map((t) => boldTextWidth(t, 11) + 13)));
+        ch.height = 5 + ch.weights.length * 4.5 + (ch.total != null ? 8 : 0);
+    });
+    const sheets = [];
+    if (!/mm$/.test(width)) sheets.push(chunks);
+    else {
+        const gap = 1.5 * MM;
+        const lineWidth = (parseFloat(width) - 10) * MM; // 5 mm padding on each side
+        const lines = [];
+        chunks.forEach((ch) => {
+            const line = lines[lines.length - 1];
+            if (line && line.width + gap + ch.width <= lineWidth) {
+                line.columns.push(ch);
+                line.width += gap + ch.width;
+                line.height = Math.max(line.height, ch.height);
+            } else lines.push({ columns: [ch], width: ch.width, height: ch.height });
+        });
+        let room = 0;
+        lines.forEach((line) => {
+            if (!sheets.length || line.height > room) { sheets.push([]); room = SHEET_BODY_MM; }
+            sheets[sheets.length - 1].push(...line.columns);
+            room -= line.height + 1.5;
+        });
+    }
     // Every rule is inline with !important: the A4 bill's own styles ("table { width: 100% }",
     // everything bold) must not change this sheet. Same look as the New Supplier Bills pack sheet.
     const I = (css) => css.split(';').filter(Boolean).map((r) => `${r} !important`).join(';');
     const td = I('border:1px solid #444;padding:0 5px;height:4.2mm;line-height:4.2mm;text-align:right;font-weight:normal;width:auto;white-space:nowrap;font-size:11px');
     const th = I('border:1px solid #444;background:#eee;font-size:10px;font-weight:bold;padding:2px 5px;width:auto;white-space:nowrap;max-width:24mm;overflow:hidden;text-overflow:ellipsis;text-align:center');
     const tot = I('border:1px solid #444;padding:1px 5px;text-align:right;font-weight:bold;width:auto;white-space:nowrap;font-size:11px;line-height:1.2');
-    const cols = chunks.map((ch) => `
-        <table style="${I('border-collapse:collapse;width:auto;min-width:14mm;table-layout:auto;margin:0;flex:0 0 auto')}">
-            <thead><tr><th style="${th}">${ch.name}${ch.cont ? ' ›' : ''}</th></tr></thead>
+    const columnTables = (list) => list.map((ch) => `
+        <table style="${I(`border-collapse:collapse;width:${ch.width}px;table-layout:fixed;margin:0;flex:0 0 auto`)}">
+            <thead><tr><th style="${th}">${ch.title}</th></tr></thead>
             <tbody>${ch.weights.map((w) => `<tr><td style="${td}">${n(w)}</td></tr>`).join('')}
             ${ch.total != null ? `<tr><td style="${tot}">${n(ch.total)}<br><span style="${I('font-weight:normal')}">${ch.count} ${tr('packs', 'මලු')}</span></td></tr>` : ''}</tbody>
         </table>`).join('');
-    return `
-    <div class="supplier-pack-page" style="width:${width}; margin:0 auto; padding:12mm 5mm 5mm 5mm; background:#fff; color:#000; font-family:Arial, sans-serif; box-sizing:border-box;">
+    return sheets.map((list, i) => `
+    <div class="supplier-pack-page" style="${i ? 'page-break-before:always; break-before:page; ' : ''}width:${width}; margin:0 auto; padding:12mm 5mm 5mm 5mm; background:#fff; color:#000; font-family:Arial, sans-serif; box-sizing:border-box;">
         <div style="${I('display:flex;justify-content:space-between;align-items:center;gap:3mm')}">
-            <span style="${I('font-weight:bold;font-size:12px')}">${SHOP_NAME}</span><span style="${I('font-weight:normal;font-size:11px')}">${tr('Pack sheet', 'මලු පත්‍රය')}</span>
+            <span style="${I('font-weight:bold;font-size:12px')}">${SHOP_NAME}</span><span style="${I('font-weight:normal;font-size:11px')}">${tr('Pack sheet', 'මලු පත්‍රය')}${sheets.length > 1 ? ` ${i + 1} / ${sheets.length}` : ''}</span>
         </div>
         <div style="${I('display:flex;justify-content:space-between;align-items:flex-start;margin:3px 0 6px')}">
             <span style="${I('font-size:16px;font-weight:bold;border:2px solid #000;padding:0 5px')}">${(supplier || '').toUpperCase()}</span>
             <span style="${I('text-align:right;font-weight:normal;font-size:11px;line-height:1.5')}">${tr('Bill No', 'බිල් අංකය')}: <span style="${I('font-weight:bold')}">${billNo || ''}</span><br>${date || ''}</span>
         </div>
-        <div style="${I('display:flex;flex-wrap:wrap;gap:1.5mm;align-items:flex-start;justify-content:flex-start')}">${cols}</div>
-    </div>`;
+        <div style="${I('display:flex;flex-wrap:wrap;gap:1.5mm;align-items:flex-start;justify-content:flex-start')}">${columnTables(list)}</div>
+    </div>`).join('');
 };
 
 // Totals of a supplier bill's records (same sums the Supplier Bills page shows)
