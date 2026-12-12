@@ -735,7 +735,9 @@
 
   /* fields */
   .se-label { display: block; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary) !important; margin: 0 0 6px; white-space: nowrap; }
-  .se-grid3 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; margin-bottom: 14px; align-items: end; }
+  .se-grid3 { display: grid; grid-template-columns: 1fr 1.1fr .8fr; gap: 16px; margin-bottom: 14px; align-items: end; }
+  .center-form input.se-loan-balance.se-input { text-align: right; font-weight: 700; cursor: default; }
+  .center-form input.se-loan-balance.se-input.is-owing { color: #B91C1C !important; }
   .se-grid-entry { display: grid; grid-template-columns: 120px minmax(170px, 1.7fr) 1fr 1fr 70px 1fr; gap: 10px; align-items: end; }
   .se-grid-entry > *, .se-grid3 > * { min-width: 0; }
   .center-form input.se-input,

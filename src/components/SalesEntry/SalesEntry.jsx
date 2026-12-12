@@ -10,6 +10,7 @@ import { SHOP_PHONE } from '../../config/shop';
 import { BACKEND_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
 import BillDatePicker from '../BillDatePicker';
+import CustomerLoanBalance from './CustomerLoanBalance';
 import { billKuliya } from '../../utils/billDate';
 import { combineCustomerBillLines, enteredWeight } from '../../utils/combineCustomerBillLines';
 import PrintPreviewDialog from '../PrintPreviewDialog';
@@ -3042,6 +3043,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 <label className="se-label">{tr('Select Customer', 'පාරිභෝගිකයා තෝරන්න')}</label>
                                                 <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr('Select customer...', 'පාරිභෝගිකයා තෝරන්න...')} isClearable isSearchable menuPortalTarget={document.body} menuPlacement="auto" styles={{ control: (b, s) => ({ ...b, minHeight: "44px", height: "44px", fontSize: "15px", backgroundColor: "#DCEFF8", borderColor: s.isFocused ? "#48CAE4" : "rgba(144,224,239,0.36)", boxShadow: s.isFocused ? "0 0 0 3px rgba(72,202,228,0.28)" : "none", borderRadius: "0.75rem" }), valueContainer: b => ({ ...b, padding: "0 14px", height: "44px" }), placeholder: b => ({ ...b, fontSize: "15px", color: "#466E85", fontWeight: 500 }), input: b => ({ ...b, fontSize: "15px", color: "#08273A", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "#08273A", fontSize: "15px", fontWeight: "bold" }), indicatorSeparator: () => ({ display: "none" }), dropdownIndicator: b => ({ ...b, color: "#28526B" }), menu: b => ({ ...b, borderRadius: "0.75rem", overflow: "hidden" }), menuPortal: b => ({ ...b, zIndex: 10003 }), option: (b, s) => ({ ...b, color: "#08273A", fontWeight: "bold", fontSize: "13px", backgroundColor: s.isFocused ? "#BCE0F2" : "#F2FAFD", cursor: "pointer" }) }} />
                                             </div>
+                                            <CustomerLoanBalance code={formData.customer_code || autoCustomerCode} refreshOn={allSales} />
                                         </div>
                                         <ImagePreviewModal isOpen={state.isImageModalOpen} onClose={() => updateState({ isImageModalOpen: false })} data={state.selectedImageData} />
                                         {/* Row 4: customer code, item, weight, price, packs, kuliya */}

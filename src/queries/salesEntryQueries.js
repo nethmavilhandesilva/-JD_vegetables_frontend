@@ -80,3 +80,11 @@ export const loanAmountQuery = (code) => ({
     },
     staleTime: 15 * 1000,
 });
+
+// What a customer owes: the Balance column of Accounts > Customers
+export const customerBalanceQuery = (code) => ({
+    queryKey: ['customerBalance', code],
+    queryFn: async ({ signal }) => parseFloat((await api.get(`/accounts/customer-balance/${encodeURIComponent(code)}`, { signal })).data?.balance) || 0,
+    staleTime: 15 * 1000,
+    retry: 1,
+});
