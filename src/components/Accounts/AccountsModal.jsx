@@ -69,6 +69,7 @@ export default function AccountsModal({ isOpen, onClose }) {
     const [customerTab, setCustomerTab] = useState('credit');
     const [settleForm, setSettleForm] = useState(null); // { key, billNo, date, total, balance, amount, useCredit, received_date, note, askPartial }
     const [receiptForm, setReceiptForm] = useState(null); // received amount without a bill: { amount, received_date, note }
+    const [balanceEdit, setBalanceEdit] = useState(null); // { key, value }: balance of a part paid bill being changed
     const [settleMsg, setSettleMsg] = useState({ type: '', text: '' });
     const [savingSettle, setSavingSettle] = useState(false);
     // Loan typed in by hand from the Customers list: { customer_code, ref_no, amount, loan_date }
@@ -180,8 +181,10 @@ export default function AccountsModal({ isOpen, onClose }) {
                 const received = b.cashBill ? Math.max(settledAmount, b.total) : settledAmount + num(b.prepaid);
                 // Settled: received covers the total, or closed with a smaller amount ("fully settle")
                 const closed = settlements.some(x => x.closes_bill);
-                const fullyReceived = !!b.settleKey && b.total > 0 && (closed || received >= b.total - 0.009);
-                return { ...b, settlements, received, closed, short: closed ? Math.max(0, b.total - received) : 0, balance: fullyReceived ? 0 : b.total - received, fullyReceived };
+                // Balance changed by hand: taken off the balance (negative = added), not money received
+                const adjusted = b.cashBill ? 0 : settlements.reduce((s, x) => s + num(x.adjustment), 0);
+                const fullyReceived = !!b.settleKey && b.total > 0 && (closed || received + adjusted >= b.total - 0.009);
+                return { ...b, settlements, received, closed, short: fullyReceived ? Math.max(0, b.total - received) : 0, balance: fullyReceived ? 0 : b.total - received - adjusted, fullyReceived };
             })
             // Unprinted first, then newest day first, then bill number
             .sort((a, b) => (b.billNo === null) - (a.billNo === null)
@@ -391,7 +394,16 @@ export default function AccountsModal({ isOpen, onClose }) {
         const paying = typed;
         if (paying <= 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
         const isFull = paying >= settleForm.balance - 0.009;
-        if (!isFull && !mode) { setSettleForm(f => ({ ...f, askPartial: true })); return; }
+        const left = Math.round((settleForm.balance - paying) * 100) / 100;
+        if (!isFull && !mode) { setSettleForm(f => ({ ...f, askPartial: true, newBalance: String(left) })); return; }
+        // Partial payment: the balance left can be changed by hand (0 = the bill is settled)
+        let adjustment = 0;
+        if (mode === 'partial') {
+            const wanted = settleForm.newBalance === '' ? NaN : Number(settleForm.newBalance);
+            if (!Number.isFinite(wanted) || wanted < 0) { setSettleMsg({ type: 'error', text: tr('Enter the balance left (0 or more).', 'ඉතිරි ශේෂය ඇතුළත් කරන්න (0 හෝ වැඩි).') }); return; }
+            adjustment = Math.round((left - wanted) * 100) / 100;
+            if (wanted < 0.01) { mode = 'full'; adjustment = 0; }
+        }
         setSavingSettle(true);
         try {
             await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
@@ -399,6 +411,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                 amount, credit_used: settleCreditUsed, received_date: settleForm.received_date,
                 note: settleForm.note.trim() || null,
                 closes_bill: isFull || mode === 'full',
+                ...(adjustment ? { adjustment } : {}),
             });
             setSettleForm(null);
             setSettleMsg({
@@ -410,6 +423,30 @@ export default function AccountsModal({ isOpen, onClose }) {
             reloadCustomer();
         } catch (err) {
             setSettleMsg({ type: 'error', text: apiError(err, tr('Could not save the payment.', 'ගෙවීම සුරැකීමට නොහැකි විය.')) });
+        } finally {
+            setSavingSettle(false);
+        }
+    };
+
+    // Change the balance of a part paid bill by hand (no money received)
+    const saveBalance = async (b) => {
+        if (!balanceEdit || savingSettle) return;
+        const wanted = balanceEdit.value === '' ? NaN : Number(balanceEdit.value);
+        if (!Number.isFinite(wanted) || wanted < 0) { setSettleMsg({ type: 'error', text: tr('Enter the balance left (0 or more).', 'ඉතිරි ශේෂය ඇතුළත් කරන්න (0 හෝ වැඩි).') }); return; }
+        const adjustment = Math.round((b.balance - wanted) * 100) / 100;
+        if (!adjustment) { setBalanceEdit(null); return; }
+        setSavingSettle(true);
+        try {
+            await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
+                bill_key: b.settleKey, bill_no: b.billNo, bill_date: String(b.date || '').slice(0, 10) || null,
+                amount: 0, adjustment, received_date: new Date().toLocaleDateString('en-CA'), closes_bill: wanted < 0.01,
+            });
+            setBalanceEdit(null);
+            setSettleForm(null); // an open Settle form would show the old balance
+            setSettleMsg({ type: 'ok', text: tr(`Balance changed to Rs. ${money(wanted)}.`, `ශේෂය රු. ${money(wanted)} ලෙස වෙනස් කරන ලදී.`) });
+            reloadCustomer();
+        } catch (err) {
+            setSettleMsg({ type: 'error', text: apiError(err, tr('Could not change the balance.', 'ශේෂය වෙනස් කිරීමට නොහැකි විය.')) });
         } finally {
             setSavingSettle(false);
         }
@@ -437,7 +474,9 @@ export default function AccountsModal({ isOpen, onClose }) {
     };
 
     const deleteSettlement = async (x) => {
-        if (!window.confirm(tr(`Remove the payment of Rs. ${money(x.amount)}?`, `රු. ${money(x.amount)} ගෙවීම ඉවත් කරන්නද?`))) return;
+        if (!window.confirm(num(x.amount) > 0
+            ? tr(`Remove the payment of Rs. ${money(x.amount)}?`, `රු. ${money(x.amount)} ගෙවීම ඉවත් කරන්නද?`)
+            : tr('Remove this balance change?', 'මෙම ශේෂ වෙනස ඉවත් කරන්නද?'))) return;
         try {
             await api.delete(`/accounts/customer-settlements/${x.id}`);
             reloadCustomer();
@@ -789,7 +828,30 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                         </td>
                                                         <td className="text-end fw-semibold">{money(b.total)}</td>
                                                         <td className="text-end text-success">{b.received ? money(b.received) : '—'}</td>
-                                                        <td className={`text-end fw-bold ${b.balance > 0.009 ? 'text-danger' : 'text-success'}`}>{money(b.balance)}</td>
+                                                        <td className={`text-end fw-bold ${b.balance > 0.009 ? 'text-danger' : 'text-success'}`}>
+                                                            {balanceEdit && balanceEdit.key === b.settleKey ? (
+                                                                <span className="d-inline-flex gap-1 align-items-center">
+                                                                    <input type="number" step="any" min="0" autoFocus className="form-control form-control-sm text-end" style={{ width: 130 }}
+                                                                        aria-label={tr('Balance', 'ශේෂය')} value={balanceEdit.value} disabled={savingSettle}
+                                                                        onChange={e => setBalanceEdit(v => ({ ...v, value: e.target.value }))}
+                                                                        onKeyDown={e => {
+                                                                            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); saveBalance(b); }
+                                                                            if (e.key === 'Escape') { e.stopPropagation(); setBalanceEdit(null); }
+                                                                        }} />
+                                                                    <button type="button" className="btn btn-sm btn-success py-0 fw-bold" disabled={savingSettle} onClick={() => saveBalance(b)}>{tr('Save', 'සුරකින්න')}</button>
+                                                                    <button type="button" className="btn btn-sm btn-secondary py-0" disabled={savingSettle} onClick={() => setBalanceEdit(null)}>✕</button>
+                                                                </span>
+                                                            ) : (
+                                                                <>
+                                                                    {money(b.balance)}
+                                                                    {b.settleKey && !b.fullyReceived && b.settlements.length > 0 && (
+                                                                        <button type="button" className="btn btn-sm btn-link p-0 ms-2" title={tr('Change the balance', 'ශේෂය වෙනස් කරන්න')}
+                                                                            aria-label={tr('Change the balance', 'ශේෂය වෙනස් කරන්න')}
+                                                                            onClick={() => setBalanceEdit({ key: b.settleKey, value: String(Math.round(b.balance * 100) / 100) })}>✎</button>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </td>
                                                         <td>
                                                             {b.fullyReceived
                                                                 ? <span className="badge bg-success">{tr('Settled', 'පියවා ඇත')}{b.short > 0.009 ? ` (${tr('short', 'අඩු')} ${money(b.short)})` : ''}</span>
@@ -856,13 +918,18 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                                                 {tr(`Rs. ${money(settleTyped)} is less than the bill balance Rs. ${money(settleForm.balance)}. Do you want to fully settle this bill with this amount, or settle it partially?`,
                                                                                     `රු. ${money(settleTyped)} බිල් ශේෂය රු. ${money(settleForm.balance)} ට වඩා අඩුයි. මෙම මුදලින් බිල්පත සම්පූර්ණයෙන් පියවන්නද, නැතහොත් කොටසක් පියවන්නද?`)}
                                                                             </div>
-                                                                            <div className="d-flex flex-wrap gap-2">
+                                                                            <div className="d-flex flex-wrap gap-2 align-items-center">
                                                                                 <button type="button" className="btn btn-sm btn-success fw-bold" disabled={savingSettle} onClick={(e) => saveSettlement(e, 'full')}>
                                                                                     ✓ {tr('Fully settle (move to Received)', 'සම්පූර්ණයෙන් පියවන්න (ලැබුණු වෙත)')}
                                                                                 </button>
                                                                                 <button type="button" className="btn btn-sm btn-warning fw-bold" disabled={savingSettle} onClick={(e) => saveSettlement(e, 'partial')}>
                                                                                     {tr('Partial payment (keep as credit)', 'කොටස් ගෙවීම (ණය ලෙස තබන්න)')}
                                                                                 </button>
+                                                                                <label className="small fw-bold mb-0 ms-2" htmlFor="settle-new-balance">{tr('Balance left', 'ඉතිරි ශේෂය')}: Rs.</label>
+                                                                                <input id="settle-new-balance" type="number" step="any" min="0" className="form-control form-control-sm text-end" style={{ width: 140 }}
+                                                                                    title={tr('Change it if the correct balance is different', 'නිවැරදි ශේෂය වෙනස් නම් මෙය වෙනස් කරන්න')}
+                                                                                    value={settleForm.newBalance} disabled={savingSettle} onChange={e => setSettleForm(f => ({ ...f, newBalance: e.target.value }))}
+                                                                                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveSettlement(e, 'partial'); } }} />
                                                                             </div>
                                                                         </div>
                                                                     )}
@@ -873,12 +940,13 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                     {b.settlements.map(x => (
                                                         <tr key={`set-${x.id}`} className="small" style={{ background: '#f9fbe7' }}>
                                                             <td colSpan={3} className="ps-4 text-muted">
-                                                                ↳ {tr('Received on', 'ලැබුණු දිනය')} {String(x.received_date).slice(0, 10)}
+                                                                ↳ {num(x.amount) > 0 ? tr('Received on', 'ලැබුණු දිනය') : tr('Balance changed on', 'ශේෂය වෙනස් කළ දිනය')} {String(x.received_date).slice(0, 10)}
+                                                                {num(x.adjustment) !== 0 ? ` · ${tr('balance', 'ශේෂය')} ${num(x.adjustment) > 0 ? '−' : '+'}${money(Math.abs(num(x.adjustment)))}` : ''}
                                                                 {x.from_credit ? ` · ${tr('from received amount', 'ලැබුණු මුදලෙන්')}` : ''}
                                                                 {x.note && !x.from_credit ? ` · ${x.note}` : ''}
                                                                 {x.closes_bill ? ` · ${tr('bill closed', 'බිල්පත වසා ඇත')}` : ''}
                                                             </td>
-                                                            <td className="text-end text-success">{money(x.amount)}</td>
+                                                            <td className="text-end text-success">{num(x.amount) > 0 ? money(x.amount) : '—'}</td>
                                                             <td colSpan={2}></td>
                                                             <td className="text-end">
                                                                 <button type="button" className="btn btn-sm btn-link text-danger p-0" title={tr('Remove this payment', 'මෙම ගෙවීම ඉවත් කරන්න')} onClick={() => deleteSettlement(x)}>✕</button>

@@ -3003,12 +3003,12 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                             {/* Bulk Printing is always on (state.isBulkPrintEnabled starts true; no checkbox):
                                                 the same item at the same price is one line on the customer bill (any supplier). */}
                                             <label className="se-check" htmlFor="keepOnHoldCheckbox" title={tr('After F5 the next bill starts with the last supplier code and item filled; the cursor goes to the customer code', 'F5 න් පසු ඊළඟ බිල්පත අවසන් සැපයුම්කරු කේතය සහ අයිතමය සමඟ ආරම්භ වේ; කර්සරය පාරිභෝගික කේතයට යයි')}>
-                                                <input type="checkbox" id="keepOnHoldCheckbox" checked={keepOnHold} onChange={(e) => setKeepOnHold(e.target.checked)} />
-                                                <span>{tr('Keep supplier + item on F5', 'F5 හිදී සැපයුම්කරු + අයිතමය තබන්න')}</span> <kbd className="se-kbd">F9</kbd>
+                                                <input type="checkbox" id="keepOnHoldCheckbox" aria-label={tr('Keep supplier + item on F5', 'F5 හිදී සැපයුම්කරු + අයිතමය තබන්න')} checked={keepOnHold} onChange={(e) => setKeepOnHold(e.target.checked)} />
+                                                <kbd className="se-kbd">F9</kbd>
                                             </label>
-                                            <label className="se-check" htmlFor="packModeCheckbox">
-                                                <input type="checkbox" id="packModeCheckbox" checked={packMode} onChange={(e) => togglePackMode(e.target.checked)} />
-                                                <span>{tr('Pack by pack', 'මල්ලෙන් මල්ල')}</span> <kbd className="se-kbd">F8</kbd>
+                                            <label className="se-check" htmlFor="packModeCheckbox" title={tr('Pack by pack', 'මල්ලෙන් මල්ල')}>
+                                                <input type="checkbox" id="packModeCheckbox" aria-label={tr('Pack by pack', 'මල්ලෙන් මල්ල')} checked={packMode} onChange={(e) => togglePackMode(e.target.checked)} />
+                                                <kbd className="se-kbd">F8</kbd>
                                             </label>
                                             {/* Optional second paper with each pack's weight (any bill that has packs) */}
                                             <label className="se-check" htmlFor="packSheetCheckbox" title={tr('Also print a second paper with the weight of each pack', 'එක් එක් මල්ලේ බර සහිත දෙවන පිටුවක්ද මුද්‍රණය කරන්න')}>
@@ -3021,10 +3021,19 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                         {tr('Last Bill Total:', 'අවසන් බිල් එකතුව:')} <b className="jd-mono">Rs. {formatDecimal(lastPrintedBill.total)}</b> (#{lastPrintedBill.billNo})
                                                     </span>
                                                 )}
-                                                <span className="se-hint"><span className="se-dot" />{tr('Press', 'ඔබන්න')} <b>Enter</b> {tr('to add line', 'පේළියක් එක් කිරීමට')}</span>
+                                                {state.customerProfilePic && (
+                                                    <button type="button" tabIndex={-1} className="se-thumb" onClick={() => handleImageClick('customer')} title={tr('Customer photo', 'පාරිභෝගික ඡායාරූපය')}>
+                                                        <img src={state.customerProfilePic} alt="Customer" />
+                                                    </button>
+                                                )}
+                                                {state.supplierProfilePic && (
+                                                    <button type="button" tabIndex={-1} className="se-thumb is-supplier" onClick={() => handleImageClick('supplier')} title={tr('Supplier photo', 'සැපයුම්කරු ඡායාරූපය')}>
+                                                        <img src={state.supplierProfilePic} alt="Supplier Profile" />
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
-                                        {/* Row 3: supplier, customer, loan amount */}
+                                        {/* Row 3: supplier, customer */}
                                         <div className="se-grid3">
                                             <div>
                                                 <label className="se-label" htmlFor="supplier_code">{tr('Supplier', 'සැපයුම්කරු')}</label>
@@ -3034,26 +3043,9 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 <label className="se-label">{tr('Select Customer', 'පාරිභෝගිකයා තෝරන්න')}</label>
                                                 <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr('Select customer...', 'පාරිභෝගිකයා තෝරන්න...')} isClearable isSearchable menuPortalTarget={document.body} menuPlacement="auto" styles={{ control: (b, s) => ({ ...b, minHeight: "44px", height: "44px", fontSize: "15px", backgroundColor: "#DCEFF8", borderColor: s.isFocused ? "#48CAE4" : "rgba(144,224,239,0.36)", boxShadow: s.isFocused ? "0 0 0 3px rgba(72,202,228,0.28)" : "none", borderRadius: "0.75rem" }), valueContainer: b => ({ ...b, padding: "0 14px", height: "44px" }), placeholder: b => ({ ...b, fontSize: "15px", color: "#466E85", fontWeight: 500 }), input: b => ({ ...b, fontSize: "15px", color: "#08273A", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "#08273A", fontSize: "15px", fontWeight: "bold" }), indicatorSeparator: () => ({ display: "none" }), dropdownIndicator: b => ({ ...b, color: "#28526B" }), menu: b => ({ ...b, borderRadius: "0.75rem", overflow: "hidden" }), menuPortal: b => ({ ...b, zIndex: 10003 }), option: (b, s) => ({ ...b, color: "#08273A", fontWeight: "bold", fontSize: "13px", backgroundColor: s.isFocused ? "#BCE0F2" : "#F2FAFD", cursor: "pointer" }) }} />
                                             </div>
-                                            <div>
-                                                <label className="se-label">{tr('Loan Amount', 'ණය මුදල')}</label>
-                                                <div className="se-readout">
-                                                    <span className="se-readout-rs jd-mono">Rs.</span>
-                                                    <span className="se-readout-val jd-mono">{loanAmount < 0 ? formatDecimal(Math.abs(loanAmount)) : formatDecimal(loanAmount)}</span>
-                                                    {state.customerProfilePic && (
-                                                        <button type="button" tabIndex={-1} className="se-thumb" onClick={() => handleImageClick('customer')} title={tr('Customer photo', 'පාරිභෝගික ඡායාරූපය')}>
-                                                            <img src={state.customerProfilePic} alt="Customer" />
-                                                        </button>
-                                                    )}
-                                                    {state.supplierProfilePic && (
-                                                        <button type="button" tabIndex={-1} className="se-thumb is-supplier" onClick={() => handleImageClick('supplier')} title={tr('Supplier photo', 'සැපයුම්කරු ඡායාරූපය')}>
-                                                            <img src={state.supplierProfilePic} alt="Supplier Profile" />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
                                         </div>
                                         <ImagePreviewModal isOpen={state.isImageModalOpen} onClose={() => updateState({ isImageModalOpen: false })} data={state.selectedImageData} />
-                                        {/* Row 4: customer code, item, weight, price, packs, kuliya, add */}
+                                        {/* Row 4: customer code, item, weight, price, packs, kuliya */}
                                         <div className="se-grid-entry">
                                             <div>
                                                 <label className="se-label" htmlFor="customer_code_input">{tr('Customer Code', 'පාරිභෝගික කේතය')}</label>
@@ -3270,10 +3262,6 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 />
                                             </div>
                                         ))}
-                                            <div>
-                                                {/* Same as pressing Enter: submits the form (adds the line) */}
-                                                <button type="submit" tabIndex={-1} className="se-add" title={tr('Add line (Enter)', 'පේළිය එක් කරන්න (Enter)')}>+</button>
-                                            </div>
                                         </div>
                                     </div>
                                     <button type="submit" style={{ display: "none" }}></button>

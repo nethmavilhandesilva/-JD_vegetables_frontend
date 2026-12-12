@@ -10,6 +10,7 @@ import { tr } from '../../i18n/language';
 // Typed values are saved for the period shown (today, or that exact From - To range).
 
 const qty = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const short = (v) => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); // 24, 90.5
 const round2 = (v) => Math.round(v * 100) / 100;
 const apiError = (err) => {
     const errors = err?.response?.data?.errors;
@@ -29,9 +30,11 @@ const styles = `
     .stock-mgmt table { width:100%; border-collapse:collapse; }
     .stock-mgmt thead th { background:var(--bg-table-head, #114B6B) !important; color:#F2FAFD !important; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:10px 10px; white-space:nowrap; position:sticky; top:0; z-index:1; }
     .stock-mgmt tbody td { color:#0A2E44 !important; font-weight:700; padding:7px 10px; border-bottom:1px solid rgba(17,75,107,.12); vertical-align:middle; }
-    .stock-mgmt tbody tr:nth-child(odd) td { background:#DCEFF8; }
-    .stock-mgmt tbody tr:nth-child(even) td { background:#CEE6F3; }
-    .stock-mgmt tbody tr.sm-sup td { background:#0E4766 !important; color:#F2FAFD !important; font-size:13px; letter-spacing:.03em; }
+    .stock-mgmt tbody tr td { background:#DCEFF8; }
+    .stock-mgmt tbody tr.sm-alt td { background:#CEE6F3; }
+    .stock-mgmt th + th, .stock-mgmt td + td { border-left:1px solid rgba(17,75,107,.15); }
+    .stock-mgmt tbody tr.sm-first td { border-top:2px solid #7FB3CC; }
+    .stock-mgmt td.sm-supcell { font-size:15px; }
     .stock-mgmt .num { text-align:right; font-family:'JetBrains Mono', ui-monospace, monospace; white-space:nowrap; }
     .stock-mgmt .sm-in { width:100px; height:32px; text-align:right; border-radius:8px; border:1px solid #9CC9DD; background:#fff !important; color:#08273A !important; font-family:'JetBrains Mono', ui-monospace, monospace; font-weight:700; padding:0 8px; }
     .stock-mgmt .sm-in:focus { outline:none; border-color:#0096C7; box-shadow:0 0 0 3px rgba(0,150,199,.3); }
@@ -40,13 +43,6 @@ const styles = `
     .stock-mgmt .sm-pos { color:#B45309 !important; }
     .stock-mgmt .sm-neg { color:#C0392B !important; }
     .stock-mgmt .sm-zero { color:#15803D !important; }
-    .stock-mgmt .sm-note { font-size:12px; font-weight:600; color:#28526B !important; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
-    .stock-mgmt .sm-saving { font-size:11px; color:#466E85; }
-    .stock-mgmt .sm-charges { display:flex; flex-wrap:wrap; gap:14px; justify-content:flex-end; }
-    .stock-mgmt .sm-charge { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
-    .stock-mgmt .sm-charge-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:#CBE6F4; }
-    .stock-mgmt .sm-charge-now { font-family:'JetBrains Mono', ui-monospace, monospace; color:#7CE2F7; font-weight:700; }
-    .stock-mgmt .sm-charge-in { width:90px; height:28px; }
     .stock-mgmt .sm-add .form-control { background:#DCEFF8 !important; color:#08273A !important; font-weight:700; }
     .stock-mgmt .sm-manual { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#02689C; margin-left:6px; }
     .sm-modal-back { position:fixed; inset:0; background:rgba(5,25,38,.6); display:flex; align-items:center; justify-content:center; z-index:1100; }
@@ -120,10 +116,13 @@ export default function StockManagementPage() {
         return () => { cancelled = true; };
     }, [codesKey]);
 
+    // Saved when leaving the box (or Enter), only if the amount changed; an emptied box goes back
     const saveCharge = async (code, kind) => {
         const raw = chargeInput[code]?.[kind];
-        if (raw === undefined || raw === '') return;
-        const amount = Number(raw);
+        if (raw === undefined) return;
+        const forget = () => setChargeInput(ci => ({ ...ci, [code]: { ...ci[code], [kind]: undefined } }));
+        const amount = round2(Number(raw));
+        if (raw === '' || amount === (charges[code]?.[kind] ?? 0)) { forget(); return; }
         if (!Number.isFinite(amount) || amount < 0) {
             setMsg({ ok: false, text: tr('Enter a valid amount (0 or more).', 'වලංගු මුදලක් ඇතුළත් කරන්න (0 හෝ වැඩි).') });
             return;
@@ -136,7 +135,7 @@ export default function StockManagementPage() {
                 : await api.post('/suppliers/hire', { code, hire_amount: amount });
             const saved = Number(kind === 'advance' ? data?.data?.advance_amount : data?.data?.hire_amount);
             setCharges(c => ({ ...c, [code]: { ...c[code], missing: false, [kind]: Number.isFinite(saved) ? saved : amount } }));
-            setChargeInput(ci => ({ ...ci, [code]: { ...ci[code], [kind]: '' } }));
+            forget();
             setMsg({ ok: true, text: kind === 'advance'
                 ? tr(`Advance for ${code} saved. It is deducted on ${code}'s next printed bill.`, `${code} අත්තිකාරම් සුරකින ලදී. ඊළඟ මුද්‍රිත බිලෙන් අඩු කෙරේ.`)
                 : tr(`Hire for ${code} saved. It is deducted on ${code}'s next printed bill.`, `${code} කුලී සුරකින ලදී. ඊළඟ මුද්‍රිත බිලෙන් අඩු කෙරේ.`) });
@@ -149,18 +148,12 @@ export default function StockManagementPage() {
     const chargeBox = (code, kind, label) => {
         const current = charges[code];
         return (
-            <span className="sm-charge">
-                <span className="sm-charge-label">{label}</span>
-                <span className="sm-charge-now">{current && !current.missing ? `Rs. ${qty(current[kind])}` : current?.missing ? '—' : '...'}</span>
-                <input className="sm-in sm-charge-in" type="number" step="any" min="0" placeholder={tr('New', 'නව')}
-                    aria-label={`${label} ${code}`} value={chargeInput[code]?.[kind] ?? ''}
-                    onChange={e => setChargeInput(ci => ({ ...ci, [code]: { ...ci[code], [kind]: e.target.value } }))}
-                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveCharge(code, kind); } }} />
-                <button type="button" className="btn btn-sm btn-success fw-bold py-0" disabled={chargeSaving !== null || !(chargeInput[code]?.[kind] ?? '')}
-                    onClick={() => saveCharge(code, kind)}>
-                    {chargeSaving === `${code}|${kind}` ? '...' : tr('Save', 'සුරකින්න')}
-                </button>
-            </span>
+            <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${label} ${code}`}
+                title={tr(`${label} of ${code}: deducted on the next printed bill`, `${code} ${label}: ඊළඟ මුද්‍රිත බිලෙන් අඩු කෙරේ`)}
+                disabled={!current || chargeSaving === `${code}|${kind}`}
+                value={chargeInput[code]?.[kind] ?? (current?.[kind] ? String(current[kind]) : '')}
+                onChange={e => setChargeInput(ci => ({ ...ci, [code]: { ...ci[code], [kind]: e.target.value } }))}
+                onBlur={() => saveCharge(code, kind)} onKeyDown={enterToSave} />
         );
     };
 
@@ -290,13 +283,12 @@ export default function StockManagementPage() {
 
     const diffOf = (bought, sold) => (bought === null || bought === undefined ? null : round2(bought - sold));
     const diffClass = (d) => (d === null ? '' : d > 0.009 ? 'sm-pos' : d < -0.009 ? 'sm-neg' : 'sm-zero');
-    const diffCell = (row, d, unit) => (
-        d === null ? <span style={{ color: '#466E85' }}>—</span> : (
-            <button type="button" className={`sm-diff ${diffClass(d)}`} onClick={() => setNote({ row, text: row.description || '' })}
-                title={tr('Click to write what will be done with the balance', 'ශේෂය සමඟ කරන දේ ලිවීමට ක්ලික් කරන්න')}>
-                {d > 0 ? '+' : ''}{qty(d)}{unit}
-            </button>
-        )
+    // Click the balance to write (or read) what is done with it; • = has a note
+    const diffCell = (row, d) => (
+        <button type="button" className={`sm-diff ${diffClass(d)}`} onClick={() => setNote({ row, text: row.description || '' })}
+            title={row.description || tr('Click to write what will be done with the balance', 'ශේෂය සමඟ කරන දේ ලිවීමට ක්ලික් කරන්න')}>
+            {row.description ? '• ' : ''}{d === null ? '—' : `${d > 0 ? '+' : ''}${short(d)}`}
+        </button>
     );
 
     const saveNote = async () => {
@@ -344,8 +336,8 @@ export default function StockManagementPage() {
                             value={search} onChange={e => setSearch(e.target.value)} />
                     </div>
                     <div className="ms-auto" style={{ fontSize: 12, color: '#98C7DF', maxWidth: 420 }}>
-                        {tr('Type the packs bought, then press Enter. Difference = bought − sold. Click a difference to write what will be done with the balance.',
-                            'මිලදී ගත් මලු ගණන ටයිප් කර Enter ඔබන්න. වෙනස = මිලදී ගත් − විකුණූ. ශේෂය සමඟ කරන දේ ලිවීමට වෙනස ක්ලික් කරන්න.')}
+                        {tr('BP = bought packs, SP = sold packs (kg). Balance = BP − SP. Type BP, Hire or Advance and press Enter. Click a balance to write a note.',
+                            'BP = මිලදී ගත් මලු, SP = විකුණූ මලු (kg). ශේෂය = BP − SP. BP, කුලී හෝ අත්තිකාරම් ටයිප් කර Enter ඔබන්න. සටහනක් ලිවීමට ශේෂය ක්ලික් කරන්න.')}
                     </div>
                 </div>
                 <form className="sm-add d-flex flex-wrap align-items-end gap-2 mt-3 pt-3" style={{ borderTop: '1px solid rgba(144,224,239,.22)' }} onSubmit={addRecord}>
@@ -382,72 +374,46 @@ export default function StockManagementPage() {
                     <table>
                         <thead>
                             <tr>
+                                <th>{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</th>
                                 <th>{tr('Item Name', 'අයිතම නම')}</th>
-                                <th className="num">{tr('Sold (kg)', 'විකුණූ (kg)')}</th>
-                                <th className="num">{tr('Sold Packs', 'විකුණූ මලු')}</th>
-                                <th className="num">{tr('Bought Packs', 'මිලදී ගත් මලු')}</th>
-                                <th className="num">{tr('Difference', 'වෙනස')}</th>
-                                <th>{tr('Description', 'විස්තරය')}</th>
+                                <th className="num" title={tr('Bought packs', 'මිලදී ගත් මලු')}>BP</th>
+                                <th className="num" title={tr('Sold packs (sold kg)', 'විකුණූ මලු (විකුණූ kg)')}>SP</th>
+                                <th className="num" title={tr('BP − SP', 'BP − SP')}>{tr('Balance', 'ශේෂය')}</th>
+                                <th className="num">{tr('Hire', 'කුලී')}</th>
+                                <th className="num">{tr('Advance', 'අත්තිකාරම්')}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {loading && <tr><td colSpan={6} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
+                            {loading && <tr><td colSpan={7} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
                             {!loading && groups.length === 0 && (
-                                <tr><td colSpan={6} className="text-center py-4">{tr('No sales or records for this period.', 'මෙම කාලය සඳහා විකුණුම් හෝ වාර්තා නැත.')}</td></tr>
+                                <tr><td colSpan={7} className="text-center py-4">{tr('No sales or records for this period.', 'මෙම කාලය සඳහා විකුණුම් හෝ වාර්තා නැත.')}</td></tr>
                             )}
-                            {!loading && groups.map(([sup, items]) => {
-                                const soldW = items.reduce((s, r) => s + r.sold_weight, 0);
-                                const soldP = items.reduce((s, r) => s + r.sold_packs, 0);
+                            {!loading && groups.map(([sup, items], g) => items.map((r, i) => {
+                                const k = rowKey(r);
                                 return (
-                                    <React.Fragment key={sup}>
-                                        <tr className="sm-sup">
-                                            <td>{tr('Supplier', 'සැපයුම්කරු')}: {sup} <span style={{ fontWeight: 500, color: '#98C7DF' }}>({items.length} {tr('items', 'අයිතම')})</span></td>
-                                            <td className="num">{qty(soldW)}</td>
-                                            <td className="num">{qty(soldP)}</td>
-                                            <td colSpan={3}>
-                                                <div className="sm-charges">
-                                                    {chargeBox(sup, 'advance', tr('Advance', 'අත්තිකාරම්'))}
-                                                    {chargeBox(sup, 'hire', tr('Hire', 'කුලී'))}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        {items.map(r => {
-                                            const k = rowKey(r);
-                                            const dP = diffOf(r.bought_packs, r.sold_packs);
-                                            return (
-                                                <tr key={k}>
-                                                    <td>
-                                                        {r.item_name || r.item_code}
-                                                        {r.manual && <>
-                                                            <span className="sm-manual">{tr('added', 'එක් කළ')}</span>
-                                                            <button type="button" className="btn btn-link btn-sm p-0 ms-2 fw-bold" style={{ color: '#C0392B', textDecoration: 'none' }}
-                                                                title={tr('Remove this record', 'මෙම වාර්තාව ඉවත් කරන්න')} disabled={savingKey !== null} onClick={() => removeRecord(r)}>✕</button>
-                                                        </>}
-                                                    </td>
-                                                    <td className="num">{qty(r.sold_weight)}</td>
-                                                    <td className="num">{qty(r.sold_packs)}</td>
-                                                    <td className="num">
-                                                        <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${tr('Bought Packs', 'මිලදී ගත් මලු')} ${sup} ${r.item_code}`}
-                                                            value={typed(r, 'bought_packs')} onChange={e => setTyped(r, 'bought_packs', e.target.value)}
-                                                            onBlur={() => commit(r, 'bought_packs')} onKeyDown={enterToSave} />
-                                                    </td>
-                                                    <td className="num">{diffCell(r, dP, '')}</td>
-                                                    <td>
-                                                        {savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span>
-                                                            : r.description
-                                                                ? <div className="sm-note" title={r.description} onClick={() => setNote({ row: r, text: r.description })}>{r.description}</div>
-                                                                : dP !== null && (
-                                                                    <button type="button" className="btn btn-link btn-sm p-0 fw-semibold" style={{ color: '#02689C' }} onClick={() => setNote({ row: r, text: '' })}>
-                                                                        + {tr('Add description', 'විස්තරයක් එක් කරන්න')}
-                                                                    </button>
-                                                                )}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </React.Fragment>
+                                    <tr key={k} className={`${g % 2 ? 'sm-alt' : ''} ${i === 0 ? 'sm-first' : ''}`}>
+                                        {i === 0 && <td rowSpan={items.length} className="sm-supcell">{sup}</td>}
+                                        <td>
+                                            {r.item_name || r.item_code}
+                                            {r.manual && <>
+                                                <span className="sm-manual">{tr('added', 'එක් කළ')}</span>
+                                                <button type="button" className="btn btn-link btn-sm p-0 ms-2 fw-bold" style={{ color: '#C0392B', textDecoration: 'none' }}
+                                                    title={tr('Remove this record', 'මෙම වාර්තාව ඉවත් කරන්න')} disabled={savingKey !== null} onClick={() => removeRecord(r)}>✕</button>
+                                            </>}
+                                        </td>
+                                        <td className="num">
+                                            <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${tr('Bought Packs', 'මිලදී ගත් මලු')} ${sup} ${r.item_code}`}
+                                                value={typed(r, 'bought_packs')} onChange={e => setTyped(r, 'bought_packs', e.target.value)}
+                                                onBlur={() => commit(r, 'bought_packs')} onKeyDown={enterToSave} />
+                                        </td>
+                                        <td className="num">{short(r.sold_packs)} ({short(r.sold_weight)})</td>
+                                        <td className="num">{savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span> : diffCell(r, diffOf(r.bought_packs, r.sold_packs))}</td>
+                                        {/* Hire and advance belong to the supplier: one box for all the supplier's items */}
+                                        {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'hire', tr('Hire', 'කුලී'))}</td>}
+                                        {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'advance', tr('Advance', 'අත්තිකාරම්'))}</td>}
+                                    </tr>
                                 );
-                            })}
+                            }))}
                         </tbody>
                     </table>
                 </div>
@@ -459,7 +425,7 @@ export default function StockManagementPage() {
                         <h5 style={{ color: '#F2FAFD', fontWeight: 700, marginBottom: 4 }}>{tr('Remaining balance', 'ඉතිරි ශේෂය')}</h5>
                         <div style={{ fontSize: 13, color: '#CBE6F4', marginBottom: 12 }}>
                             {note.row.supplier_code} · {note.row.item_code} {note.row.item_name ? `(${note.row.item_name})` : ''}
-                            {diffOf(note.row.bought_packs, note.row.sold_packs) !== null && <> · {tr('Difference', 'වෙනස')}: <b>{qty(diffOf(note.row.bought_packs, note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
+                            {diffOf(note.row.bought_packs, note.row.sold_packs) !== null && <> · {tr('Balance', 'ශේෂය')}: <b>{qty(diffOf(note.row.bought_packs, note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
                         </div>
                         <label className="sm-label" htmlFor="sm-note" style={{ display: 'block', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: '#CBE6F4', marginBottom: 5 }}>
                             {tr('Description', 'විස්තරය')}
