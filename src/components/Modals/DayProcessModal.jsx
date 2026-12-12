@@ -9,6 +9,25 @@ const DayProcessModal = ({ isOpen, onClose }) => {
 
     const [processDate, setProcessDate] = useState(getTodayDate());
     const [isLoading, setIsLoading] = useState(false);
+    const [isEmailing, setIsEmailing] = useState(false);
+    const busy = isLoading || isEmailing;
+
+    // Sends the daily report of the chosen date again (sales are not moved)
+    const handleEmailOnly = async () => {
+        if (!processDate) {
+            toast.error("Please select a date.");
+            return;
+        }
+        setIsEmailing(true);
+        try {
+            const { data } = await api.post('/sales/day-report-email', { date: processDate });
+            toast.success(data.message);
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'The report could not be sent.', { duration: 10000 });
+        } finally {
+            setIsEmailing(false);
+        }
+    };
 
     // Reset date whenever modal opens
     useEffect(() => {
@@ -43,6 +62,11 @@ const DayProcessModal = ({ isOpen, onClose }) => {
                     response.data.message ||
                     `Day process completed successfully for ${processDate}!`
                 );
+
+                // The page changes next, so a report that was not emailed must be shown before that
+                if (response.data.email_sent === false) {
+                    window.alert(response.data.message);
+                }
 
                 // Close modal first
                 onClose();
@@ -86,7 +110,7 @@ const DayProcessModal = ({ isOpen, onClose }) => {
                             type="button"
                             className="btn-close btn-close-white"
                             onClick={onClose}
-                            disabled={isLoading}
+                            disabled={busy}
                         ></button>
                     </div>
 
@@ -108,9 +132,20 @@ const DayProcessModal = ({ isOpen, onClose }) => {
                                 id="processDate"
                                 value={processDate}
                                 onChange={(e) => setProcessDate(e.target.value)}
-                                disabled={isLoading}
+                                disabled={busy}
                             />
                         </div>
+                        <p className="text-muted small mb-2">
+                            The daily business report is emailed to the owner when the day is processed.
+                        </p>
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary w-100"
+                            onClick={handleEmailOnly}
+                            disabled={busy}
+                        >
+                            {isEmailing ? 'Sending...' : 'Only email the report of this date'}
+                        </button>
                     </div>
 
                     <div className="modal-footer">
@@ -118,7 +153,7 @@ const DayProcessModal = ({ isOpen, onClose }) => {
                             type="button"
                             className="btn btn-secondary"
                             onClick={onClose}
-                            disabled={isLoading}
+                            disabled={busy}
                         >
                             Cancel
                         </button>
@@ -127,7 +162,7 @@ const DayProcessModal = ({ isOpen, onClose }) => {
                             type="button"
                             className="btn btn-success"
                             onClick={handleProcess}
-                            disabled={isLoading}
+                            disabled={busy}
                         >
                             {isLoading ? (
                                 <>
