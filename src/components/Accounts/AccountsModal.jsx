@@ -5,6 +5,8 @@ import api from '../../api';
 import { tr } from '../../i18n/language';
 import SupplierLineEditModal from '../Suppliers/SupplierLineEditModal';
 import ChequesPanel from './ChequesPanel';
+import SettleForm from './SettleForm';
+import SupplierBillsPage from './SupplierBillsPage';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { A4BillHTML, ThermalBillHTML } from '../BillTemplates';
 import { combineCustomerBillLines } from '../../utils/combineCustomerBillLines';
@@ -14,7 +16,7 @@ import { SHOP_NAME, SHOP_ADDRESS, SHOP_PHONE } from '../../config/shop';
 
 // Accounts (bottom navigation bar)
 //  - Customers: customer codes + full names from the sales table -> full bill details
-//  - Suppliers: supplier codes from the sales table -> each supplier bill no and its total
+//  - Suppliers: supplier codes from the sales table -> their bills, settled like the customer bills (SupplierBillsPage.jsx)
 //  - Workers:   simple data entry (workers table)
 //  - Cheques:   customer cheques, in cheque date order (ChequesPanel.jsx)
 
@@ -23,7 +25,6 @@ const num = (v) => {
     return Number.isFinite(n) ? n : 0;
 };
 const money = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const kg = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 // Same as the customer bill: weight x price + bags x bag price + kuliya
 // Kuliya via billKuliya: BOX items have no bag cost, same as the printed bills
 const customerLineTotal = (r) => num(r.weight) * num(r.price_per_kg) + num(r.packs) * num(r.CustomerPackCost) + billKuliya(r);
@@ -60,6 +61,8 @@ const styles = `
     .accounts-modal .rec-btn.is-delete:hover { background:#B91C1C; color:#fff; }
     .accounts-modal .rec-btn.is-settle { border-color:#15803D; color:#15803D; }
     .accounts-modal .rec-btn.is-settle:hover { background:#15803D; color:#fff; }
+    .accounts-modal .settle-ask, .accounts-modal .settle-ask div, .accounts-modal .settle-ask span, .accounts-modal .settle-ask label { color:#08273A !important; }
+    .accounts-modal .supplier-bills { font-size:.84rem; }
     .accounts-modal .bill-card { border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:10px; margin-bottom:14px; overflow:hidden; background:var(--bg-card-subtle, #145376); }
     .accounts-modal .bill-card .bill-head { background:var(--bg-header-elevated, #0E4766); color:#F2FAFD; padding:8px 12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-weight:600; }
 `;
@@ -140,10 +143,11 @@ export default function AccountsModal({ isOpen, onClose }) {
     const [customerDetail, setCustomerDetail] = useState(null);
     const [suppliers, setSuppliers] = useState([]);
     const [supplierDetail, setSupplierDetail] = useState(null);
-    const [openBills, setOpenBills] = useState({});
+    const [supplierTab, setSupplierTab] = useState('credit'); // credit = still to pay | received = settled
+    const [settleAllOnOpen, setSettleAllOnOpen] = useState(false); // opened with the list's Settle button
     // Customers: Credit (still owing) / Received (every bill fully received) lists, and settling bills
     const [customerTab, setCustomerTab] = useState('credit');
-    const [settleForm, setSettleForm] = useState(null); // { key, billNo, date, total, balance, amount, useCredit, received_date, note, askPartial }
+    const [settleForm, setSettleForm] = useState(null); // bill being settled: { key, billNo, date, balance }
     const [receiptForm, setReceiptForm] = useState(null); // received amount without a bill: { amount, received_date, note }
     const [balanceEdit, setBalanceEdit] = useState(null); // { key, value }: balance of a part paid bill being changed
     const [settleMsg, setSettleMsg] = useState({ type: '', text: '' });
@@ -187,12 +191,15 @@ export default function AccountsModal({ isOpen, onClose }) {
         const { data } = await api.get('/accounts/customers');
         setCustomers(data.customers || []);
     };
-    const go = (next, code = null) => {
+    const readSupplier = async (code = selectedCode) => {
+        const { data } = await api.get(`/accounts/suppliers/${encodeURIComponent(code)}`);
+        setSupplierDetail(data);
+    };
+    const go = (next, code = null, settleAll = false) => {
         setView(next);
         setSelectedCode(code);
         setSearch('');
         setError('');
-        setOpenBills({});
         setSettleForm(null);
         setLoanMsg({ type: '', text: '', code: null, key: null });
         setRecordEdit(null);
@@ -205,7 +212,12 @@ export default function AccountsModal({ isOpen, onClose }) {
         if (next === 'customers' || next === 'customer') api.get('/accounts/workers').then(r => setWorkers(r.data.workers || [])).catch(() => {});
         if (next === 'suppliers') load(async () => setSuppliers((await api.get('/accounts/suppliers')).data.suppliers || []));
         if (next === 'customer') { setCustomerDetail(null); load(async () => setCustomerDetail((await api.get(`/accounts/customers/${encodeURIComponent(code)}`)).data)); }
-        if (next === 'supplier') { setSupplierDetail(null); load(async () => setSupplierDetail((await api.get(`/accounts/suppliers/${encodeURIComponent(code)}`)).data)); }
+        if (next === 'supplier') {
+            setSupplierDetail(null);
+            setSettleAllOnOpen(settleAll);
+            if (settleAll) setSupplierTab('credit');
+            load(() => readSupplier(code));
+        }
         if (next === 'workers') load(async () => setWorkers((await api.get('/accounts/workers')).data.workers || []));
     };
 
@@ -526,21 +538,12 @@ export default function AccountsModal({ isOpen, onClose }) {
 
     const openSettle = (b) => {
         setSettleMsg({ type: '', text: '' });
-        const balance = Math.round(b.balance * 100) / 100;
-        const credit = Math.min(availableCredit, balance);
-        setSettleForm({
-            key: b.settleKey, billNo: b.billNo, date: String(b.date || '').slice(0, 10), total: b.total, balance,
-            // With a received amount: the typed amount is taken from it (prefilled with what can be
-            // taken); without one, the typed amount is new cash
-            useCredit: credit > 0, amount: String(Math.round((credit > 0 ? credit : balance) * 100) / 100),
-            received_date: new Date().toISOString().slice(0, 10), note: '', askPartial: false,
-        });
+        setSettleForm({ key: b.settleKey, billNo: b.billNo, date: String(b.date || '').slice(0, 10), balance: b.balance });
     };
     useEffect(() => {
         if (!pendingSettleKey || view !== 'customer') return;
         const b = customerBills.find(x => x.settleKey === pendingSettleKey);
         if (b) { setPendingSettleKey(null); setCustomerTab('credit'); if (!b.fullyReceived) openSettle(b); }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [customerBills, pendingSettleKey, view]);
 
     const saveLoan = async () => {
@@ -610,49 +613,19 @@ export default function AccountsModal({ isOpen, onClose }) {
         }
     };
 
-    // The typed amount: taken from the customer's received amount (not used yet) while the box is
-    // ticked; only the part above that received amount is new cash
-    const settleTyped = settleForm ? Math.max(0, Number(settleForm.amount) || 0) : 0;
-    const settleCreditUsed = settleForm?.useCredit ? Math.round(Math.min(availableCredit, settleTyped) * 100) / 100 : 0;
-    const settleCash = Math.round((settleTyped - settleCreditUsed) * 100) / 100;
-
-    // Full amount = bill settled. Less than the balance = ask: fully settle with it, or partial payment.
-    const saveSettlement = async (e, mode = null) => {
-        e?.preventDefault();
+    const saveSettlement = async (p) => {
         if (!settleForm || savingSettle) return;
-        const typed = settleForm.amount === '' ? 0 : Number(settleForm.amount);
-        if (!Number.isFinite(typed) || typed < 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
-        if (typed > settleForm.balance + 0.009) {
-            setSettleMsg({ type: 'error', text: tr(`The bill balance is only Rs. ${money(settleForm.balance)}.`, `බිල් ශේෂය රු. ${money(settleForm.balance)} පමණි.`) });
-            return;
-        }
-        const amount = settleCash; // new cash: only the part above the received amount
-        const paying = typed;
-        if (paying <= 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
-        const isFull = paying >= settleForm.balance - 0.009;
-        const left = Math.round((settleForm.balance - paying) * 100) / 100;
-        if (!isFull && !mode) { setSettleForm(f => ({ ...f, askPartial: true, newBalance: String(left) })); return; }
-        // Partial payment: the balance left can be changed by hand (0 = the bill is settled)
-        let adjustment = 0;
-        if (mode === 'partial') {
-            const wanted = settleForm.newBalance === '' ? NaN : Number(settleForm.newBalance);
-            if (!Number.isFinite(wanted) || wanted < 0) { setSettleMsg({ type: 'error', text: tr('Enter the balance left (0 or more).', 'ඉතිරි ශේෂය ඇතුළත් කරන්න (0 හෝ වැඩි).') }); return; }
-            adjustment = Math.round((left - wanted) * 100) / 100;
-            if (wanted < 0.01) { mode = 'full'; adjustment = 0; }
-        }
         setSavingSettle(true);
         try {
             await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
                 bill_key: settleForm.key, bill_no: settleForm.billNo, bill_date: settleForm.date || null,
-                amount, credit_used: settleCreditUsed, received_date: settleForm.received_date,
-                note: settleForm.note.trim() || null,
-                closes_bill: isFull || mode === 'full',
-                ...(adjustment ? { adjustment } : {}),
+                amount: p.amount, credit_used: p.credit_used, received_date: p.date, note: p.note, closes_bill: p.closes,
+                ...(p.adjustment ? { adjustment: p.adjustment } : {}),
             });
             setSettleForm(null);
             setSettleMsg({
                 type: 'ok',
-                text: isFull || mode === 'full'
+                text: p.full
                     ? tr('Bill settled: moved to Received.', 'බිල්පත පියවා ඇත: ලැබුණු ලැයිස්තුවට ගෙන යන ලදී.')
                     : tr('Part payment saved.', 'කොටස් ගෙවීම සුරකින ලදී.'),
             });
@@ -724,8 +697,10 @@ export default function AccountsModal({ isOpen, onClose }) {
     // ---------- suppliers ----------
     const filteredSuppliers = useMemo(() => {
         const q = search.trim().toUpperCase();
-        return q ? suppliers.filter(s => String(s.supplier_code ?? '').toUpperCase().includes(q) || String(s.full_name ?? '').toUpperCase().includes(q)) : suppliers;
-    }, [suppliers, search]);
+        // To pay: suppliers with an open bill; Settled: with a settled bill (can be in both)
+        const inTab = suppliers.filter(s => s[supplierTab]);
+        return q ? inTab.filter(s => String(s.supplier_code ?? '').toUpperCase().includes(q) || String(s.full_name ?? '').toUpperCase().includes(q)) : inTab;
+    }, [suppliers, search, supplierTab]);
 
     // ---------- workers ----------
     const saveWorker = async (e) => {
@@ -808,7 +783,7 @@ export default function AccountsModal({ isOpen, onClose }) {
         <div className="modal show d-block accounts-modal" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1055 }} role="dialog" aria-modal="true">
             <style>{styles}</style>
             <SupplierLineEditModal record={editingLine} sameItemRecords={editingSiblings} onClose={() => setEditingLine(null)}
-                onSaved={() => load(async () => setSupplierDetail((await api.get(`/accounts/suppliers/${encodeURIComponent(selectedCode)}`)).data))} />
+                onSaved={() => load(() => readSupplier())} />
             {billView && (
                 <PrintPreviewDialog html={billView.html} title={billView.title} wide={billView.wide}
                     onPrint={() => { printHtml(billView.html); setBillView(null); }}
@@ -1101,67 +1076,8 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                     {settleForm?.key === b.settleKey && b.settleKey && (
                                                         <tr style={{ background: '#e8f5e9' }}>
                                                             <td colSpan={7}>
-                                                                <form className="d-flex flex-wrap align-items-end gap-2" onSubmit={(e) => saveSettlement(e)}>
-                                                                    <div className="w-100 small">
-                                                                        {tr('Bill balance', 'බිල් ශේෂය')}: <b>Rs. {money(settleForm.balance)}</b>
-                                                                        {availableCredit > 0 && (
-                                                                            <label className="ms-3" style={{ cursor: 'pointer' }}>
-                                                                                <input type="checkbox" className="form-check-input me-1" checked={settleForm.useCredit}
-                                                                                    onChange={e => {
-                                                                                        const use = e.target.checked;
-                                                                                        // Ticked: prefill what can be taken from the received amount; unticked: the balance as new cash
-                                                                                        const fill = use ? Math.min(availableCredit, settleForm.balance) : settleForm.balance;
-                                                                                        setSettleForm(f => ({ ...f, useCredit: use, askPartial: false, amount: String(Math.round(fill * 100) / 100) }));
-                                                                                    }} />
-                                                                                {tr('Take it from the received amount', 'ලැබුණු මුදලෙන් අඩු කරන්න')} (<b className="text-success">Rs. {money(availableCredit)}</b>)
-                                                                            </label>
-                                                                        )}
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="small fw-bold d-block">{tr('Received date', 'ලැබුණු දිනය')}</label>
-                                                                        <input type="date" className="form-control form-control-sm" required value={settleForm.received_date} onChange={e => setSettleForm(f => ({ ...f, received_date: e.target.value }))} />
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="small fw-bold d-block">{settleForm.useCredit ? tr('Amount (from received amount)', 'මුදල (ලැබුණු මුදලෙන්)') : tr('Amount received', 'ලැබුණු මුදල')}</label>
-                                                                        <input type="number" step="any" min="0" className="form-control form-control-sm" autoFocus value={settleForm.amount} onChange={e => setSettleForm(f => ({ ...f, amount: e.target.value, askPartial: false }))} />
-                                                                    </div>
-                                                                    {settleForm.useCredit && (
-                                                                        // Live: what is taken from the received amount, any new cash, and what is left
-                                                                        <div className="small align-self-center" aria-live="polite">
-                                                                            {tr('From received', 'ලැබුණු මුදලෙන්')}: <b className="text-success">Rs. {money(settleCreditUsed)}</b>
-                                                                            {settleCash > 0 && <> · {tr('New cash', 'නව මුදල්')}: <b>Rs. {money(settleCash)}</b></>}
-                                                                            <br />{tr('Received amount left', 'ඉතිරි ලැබුණු මුදල')}: <b>Rs. {money(Math.max(0, availableCredit - settleCreditUsed))}</b>
-                                                                            {' · '}{tr('Bill balance left', 'ඉතිරි බිල් ශේෂය')}: <b className="text-danger">Rs. {money(Math.max(0, settleForm.balance - settleTyped))}</b>
-                                                                        </div>
-                                                                    )}
-                                                                    <div style={{ flex: '1 1 160px' }}>
-                                                                        <label className="small fw-bold d-block">{tr('Note', 'සටහන')}</label>
-                                                                        <input className="form-control form-control-sm" value={settleForm.note} onChange={e => setSettleForm(f => ({ ...f, note: e.target.value }))} placeholder={tr('Optional (cash / cheque no)', 'විකල්ප (මුදල් / චෙක් අංකය)')} />
-                                                                    </div>
-                                                                    {!settleForm.askPartial && <button type="submit" className="btn btn-sm btn-success fw-bold" disabled={savingSettle}>{savingSettle ? '...' : tr('Save', 'සුරකින්න')}</button>}
-                                                                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSettleForm(null)}>{tr('Cancel', 'අවලංගු')}</button>
-                                                                    {settleForm.askPartial && (
-                                                                        <div className="w-100 p-2 rounded border border-warning" style={{ background: '#fffbeb' }}>
-                                                                            <div className="fw-bold mb-2">
-                                                                                {tr(`Rs. ${money(settleTyped)} is less than the bill balance Rs. ${money(settleForm.balance)}. Do you want to fully settle this bill with this amount, or settle it partially?`,
-                                                                                    `රු. ${money(settleTyped)} බිල් ශේෂය රු. ${money(settleForm.balance)} ට වඩා අඩුයි. මෙම මුදලින් බිල්පත සම්පූර්ණයෙන් පියවන්නද, නැතහොත් කොටසක් පියවන්නද?`)}
-                                                                            </div>
-                                                                            <div className="d-flex flex-wrap gap-2 align-items-center">
-                                                                                <button type="button" className="btn btn-sm btn-success fw-bold" disabled={savingSettle} onClick={(e) => saveSettlement(e, 'full')}>
-                                                                                    ✓ {tr('Fully settle (move to Received)', 'සම්පූර්ණයෙන් පියවන්න (ලැබුණු වෙත)')}
-                                                                                </button>
-                                                                                <button type="button" className="btn btn-sm btn-warning fw-bold" disabled={savingSettle} onClick={(e) => saveSettlement(e, 'partial')}>
-                                                                                    {tr('Partial payment (keep as credit)', 'කොටස් ගෙවීම (ණය ලෙස තබන්න)')}
-                                                                                </button>
-                                                                                <label className="small fw-bold mb-0 ms-2" htmlFor="settle-new-balance">{tr('Balance left', 'ඉතිරි ශේෂය')}: Rs.</label>
-                                                                                <input id="settle-new-balance" type="number" step="any" min="0" className="form-control form-control-sm text-end" style={{ width: 140 }}
-                                                                                    title={tr('Change it if the correct balance is different', 'නිවැරදි ශේෂය වෙනස් නම් මෙය වෙනස් කරන්න')}
-                                                                                    value={settleForm.newBalance} disabled={savingSettle} onChange={e => setSettleForm(f => ({ ...f, newBalance: e.target.value }))}
-                                                                                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveSettlement(e, 'partial'); } }} />
-                                                                            </div>
-                                                                        </div>
-                                                                    )}
-                                                                </form>
+                                                                <SettleForm key={settleForm.key} balance={settleForm.balance} available={availableCredit} busy={savingSettle}
+                                                                    onSave={saveSettlement} onCancel={() => setSettleForm(null)} onError={(text) => setSettleMsg({ type: 'error', text })} />
                                                             </td>
                                                         </tr>
                                                     )}
@@ -1192,17 +1108,24 @@ export default function AccountsModal({ isOpen, onClose }) {
                         {/* ---------- SUPPLIERS list ---------- */}
                         {view === 'suppliers' && !loading && (
                             <>
-                                <div className="d-flex justify-content-end mb-2">
+                                <div className="d-flex justify-content-between align-items-center mb-2">
+                                    <div className="btn-group" role="group">
+                                        <button type="button" className={`btn btn-sm fw-bold ${supplierTab === 'credit' ? 'btn-danger' : 'btn-outline-danger'}`} onClick={() => setSupplierTab('credit')}>
+                                            {tr('To pay', 'ගෙවිය යුතු')} ({suppliers.filter(s => s.credit).length})
+                                        </button>
+                                        <button type="button" className={`btn btn-sm fw-bold ${supplierTab === 'received' ? 'btn-success' : 'btn-outline-success'}`} onClick={() => setSupplierTab('received')}>
+                                            {tr('Settled', 'පියවූ')} ({suppliers.filter(s => s.received).length})
+                                        </button>
+                                    </div>
                                     <button type="button" className="btn btn-success fw-bold" onClick={() => { onClose(); navigate('/supplier-manual-loans'); }}>
                                         + {tr('Supplier Loans', 'සැපයුම්කරු ණය')}
                                     </button>
                                 </div>
                                 {searchBox(tr('Search supplier code or name...', 'සැපයුම්කරු කේතය හෝ නම සොයන්න...'))}
                                 <div className="table-responsive">
-                                    <table className="table table-sm table-bordered table-hover align-middle bg-white mb-0">
+                                    <table className="table table-sm table-bordered table-hover align-middle bg-white mb-0 supplier-bills">
                                         <thead><tr>
                                             <th>{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</th>
-                                            <th>{tr('Name', 'නම')}</th>
                                             <th className="text-end">{tr('Bills', 'බිල්පත්')}</th>
                                             <th className="text-end">{tr('Records', 'වාර්තා')}</th>
                                             <th className="text-end">{tr('Total (Rs.)', 'එකතුව (රු.)')}</th>
@@ -1210,111 +1133,48 @@ export default function AccountsModal({ isOpen, onClose }) {
                                             <th className="text-end">{tr('Advance', 'අත්තිකාරම්')}</th>
                                             <th className="text-end">{tr('Hire', 'කුලී')}</th>
                                             <th className="text-end">{tr('Net (Rs.)', 'ශුද්ධ (රු.)')}</th>
+                                            <th className="text-end">{supplierTab === 'received' ? tr('Paid', 'ගෙවූ') : tr('Balance', 'ශේෂය')}</th>
                                             <th>{tr('Last sale', 'අවසන් විකිණීම')}</th>
                                         </tr></thead>
                                         <tbody>
-                                            {filteredSuppliers.length === 0 && <tr><td colSpan={10} className="text-center text-muted py-3">{tr('No suppliers in sales or sales history.', 'විකුණුම් හෝ විකුණුම් ඉතිහාසයේ සැපයුම්කරුවන් නැත.')}</td></tr>}
-                                            {filteredSuppliers.map(s => (
-                                                <tr key={s.supplier_code} className="clickable" onClick={() => go('supplier', s.supplier_code)}>
-                                                    <td className="fw-bold text-primary">{s.supplier_code}</td>
-                                                    <td>{s.full_name || <span className="text-muted">—</span>}</td>
-                                                    <td className="text-end">{s.bills}</td>
-                                                    <td className="text-end">{s.records}</td>
-                                                    <td className="text-end">{money(s.total)}</td>
-                                                    <td className="text-end text-success">{num(s.bag_cost) ? `+${money(s.bag_cost)}` : '—'}</td>
-                                                    <td className="text-end text-danger">{num(s.advance) ? `-${money(s.advance)}` : '—'}</td>
-                                                    <td className="text-end text-danger">{num(s.hire) ? `-${money(s.hire)}` : '—'}</td>
-                                                    <td className="text-end fw-bold">{money(s.net ?? s.total)}</td>
-                                                    <td>{s.in_today ? <span className="badge bg-success">{tr('Today', 'අද')}</span> : (s.last_date || '—')}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </>
-                        )}
-
-                        {/* ---------- SUPPLIER bills ---------- */}
-                        {view === 'supplier' && supplierDetail && !loading && (
-                            <>
-                                <div className="bg-white rounded p-3 mb-3 d-flex flex-wrap gap-4">
-                                    <div><div className="small text-muted">{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</div><div className="fw-bold fs-5">{selectedCode}</div></div>
-                                    <div><div className="small text-muted">{tr('Name', 'නම')}</div><div className="fw-bold fs-5">{supplierDetail.supplier?.name || '—'}</div></div>
-                                    <div className="ms-auto text-end"><div className="small text-muted">{tr('Total', 'එකතුව')}</div><div className="fw-bold fs-5">Rs. {money((supplierDetail.bills || []).reduce((s, b) => s + num(b.total), 0))}</div></div>
-                                    <div className="text-end"><div className="small text-muted">{tr('Bag Cost', 'මලු වියදම')}</div><div className="fw-bold fs-5 text-success">+{money((supplierDetail.bills || []).reduce((s, b) => s + num(b.bag_cost), 0))}</div></div>
-                                    <div className="text-end"><div className="small text-muted">{tr('Advance + Hire', 'අත්තිකාරම් + කුලී')}</div><div className="fw-bold fs-5 text-danger">-{money((supplierDetail.bills || []).reduce((s, b) => s + num(b.advance) + num(b.hire), 0))}</div></div>
-                                    <div className="text-end"><div className="small text-muted">{tr('Net Total', 'ශුද්ධ එකතුව')}</div><div className="fw-bold fs-4 text-success">Rs. {money((supplierDetail.bills || []).reduce((s, b) => s + num(b.net ?? b.total), 0))}</div></div>
-                                </div>
-                                <div className="table-responsive">
-                                    <table className="table table-sm table-bordered align-middle bg-white mb-0">
-                                        <thead><tr>
-                                            <th>{tr('Date', 'දිනය')}</th>
-                                            <th>{tr('Bill No', 'බිල් අංකය')}</th>
-                                            <th>{tr('Status', 'තත්ත්වය')}</th>
-                                            <th className="text-end">{tr('Records', 'වාර්තා')}</th>
-                                            <th className="text-end">{tr('Bags', 'මලු')}</th>
-                                            <th className="text-end">{tr('Weight (kg)', 'බර (kg)')}</th>
-                                            <th className="text-end">{tr('Bill Total (Rs.)', 'බිල් එකතුව (රු.)')}</th>
-                                            <th className="text-end">{tr('Bag Cost', 'මලු වියදම')}</th>
-                                            <th className="text-end">{tr('Advance', 'අත්තිකාරම්')}</th>
-                                            <th className="text-end">{tr('Hire', 'කුලී')}</th>
-                                            <th className="text-end">{tr('Net (Rs.)', 'ශුද්ධ (රු.)')}</th>
-                                        </tr></thead>
-                                        <tbody>
-                                            {(supplierDetail.bills || []).length === 0 && <tr><td colSpan={11} className="text-center text-muted py-3">{tr('No records.', 'වාර්තා නොමැත.')}</td></tr>}
-                                            {(supplierDetail.bills || []).map(b => {
-                                                const key = b.bill_no || 'unprinted';
-                                                const isOpenRow = !!openBills[key];
+                                            {filteredSuppliers.length === 0 && <tr><td colSpan={10} className="text-center text-muted py-3">{supplierTab === 'received' ? tr('No settled bills yet.', 'තවම පියවූ බිල්පත් නැත.') : tr('No suppliers to pay.', 'ගෙවීමට සැපයුම්කරුවන් නැත.')}</td></tr>}
+                                            {filteredSuppliers.map(s => {
+                                                const part = s[supplierTab];
                                                 return (
-                                                    <React.Fragment key={key}>
-                                                        <tr className="clickable" onClick={() => setOpenBills(prev => ({ ...prev, [key]: !prev[key] }))} title={tr('Click to see the lines', 'පේළි බැලීමට ක්ලික් කරන්න')}>
-                                                            <td className="text-nowrap">{b.date ? String(b.date).slice(0, 10) : '—'}</td>
-                                                            <td className="fw-bold">{isOpenRow ? '▾' : '▸'} {b.bill_no || tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}</td>
-                                                            <td><span className={`badge ${b.printed ? 'bg-success' : 'bg-warning text-dark'}`}>{b.printed ? tr('Printed', 'මුද්‍රිත') : tr('Unprinted', 'මුද්‍රණය නොකළ')}</span></td>
-                                                            <td className="text-end">{b.records}</td>
-                                                            <td className="text-end">{b.packs}</td>
-                                                            <td className="text-end">{kg(b.weight)}</td>
-                                                            <td className="text-end">{money(b.total)}</td>
-                                                            <td className="text-end text-success">{num(b.bag_cost) ? `+${money(b.bag_cost)}` : '—'}</td>
-                                                            <td className="text-end text-danger">{num(b.advance) ? `-${money(b.advance)}` : '—'}</td>
-                                                            <td className="text-end text-danger">{num(b.hire) ? `-${money(b.hire)}` : '—'}</td>
-                                                            <td className="text-end fw-bold">{money(b.net ?? b.total)}</td>
-                                                        </tr>
-                                                        {isOpenRow && (
-                                                            <tr><td colSpan={11} className="p-0">
-                                                                <table className="table table-sm mb-0" style={{ background: '#f9fbe7' }}>
-                                                                    <tbody>
-                                                                        {b.lines.map(l => (
-                                                                            <tr key={`${l.source || ''}-${l.id}`}>
-                                                                                <td className="ps-4 text-nowrap">{l.Date ? String(l.Date).slice(0, 10) : '—'}</td>
-                                                                                <td>{l.item_name}</td>
-                                                                                <td>{tr('Customer', 'පාරිභෝගික')}: {l.customer_code}</td>
-                                                                                <td className="text-end">{kg(l.SupplierWeight ?? l.weight)} kg</td>
-                                                                                <td className="text-end">× {money(l.SupplierPricePerKg)}</td>
-                                                                                <td className="text-end">{num(l.packs)} {tr('bags', 'මලු')}</td>
-                                                                                <td className="text-end fw-semibold">{money(l.SupplierTotal)}</td>
-                                                                                <td className="text-end" style={{ width: 50 }}>
-                                                                                    <button type="button" className="btn btn-sm btn-outline-primary py-0" title={tr('Edit supplier weight / price', 'සැපයුම්කරු බර / මිල සංස්කරණය')}
-                                                                                        onClick={(e) => {
-                                                                                            e.stopPropagation();
-                                                                                            const itemKey = (r) => String(r.item_code || r.item_name || '').toUpperCase();
-                                                                                            setEditingSiblings(b.lines.filter((r) => itemKey(r) === itemKey(l)));
-                                                                                            setEditingLine(l);
-                                                                                        }}>✏️</button>
-                                                                                </td>
-                                                                            </tr>
-                                                                        ))}
-                                                                    </tbody>
-                                                                </table>
-                                                            </td></tr>
-                                                        )}
-                                                    </React.Fragment>
+                                                    <tr key={s.supplier_code} className="clickable" onClick={() => go('supplier', s.supplier_code)}>
+                                                        <td className="fw-bold text-primary">{s.supplier_code}{s.full_name && <span className="ms-2 small fw-normal text-muted">{s.full_name}</span>}</td>
+                                                        <td className="text-end">{part.bills}{part.unprinted && <span className="badge bg-warning text-dark ms-1">{tr('+ unprinted', '+ මුද්‍රණය නොකළ')}</span>}</td>
+                                                        <td className="text-end">{part.records}</td>
+                                                        <td className="text-end">{money(part.total)}</td>
+                                                        <td className="text-end text-success">{num(part.bag_cost) ? `+${money(part.bag_cost)}` : '—'}</td>
+                                                        <td className="text-end text-danger">{num(part.advance) ? `-${money(part.advance)}` : '—'}</td>
+                                                        <td className="text-end text-danger">{num(part.hire) ? `-${money(part.hire)}` : '—'}</td>
+                                                        <td className="text-end fw-bold">{money(part.net)}</td>
+                                                        {supplierTab === 'received'
+                                                            ? <td className="text-end fw-bold text-success">{money(part.paid)}</td>
+                                                            : <td className={`text-end fw-bold ${num(part.balance) > 0.009 ? 'text-danger' : 'text-success'}`}>{money(part.balance)}</td>}
+                                                        <td>
+                                                            <div className="d-flex align-items-center gap-1">
+                                                                <span className="me-auto text-nowrap">{s.in_today ? <span className="badge bg-success">{tr('Today', 'අද')}</span> : (part.last_date ? String(part.last_date).slice(0, 10) : '—')}</span>
+                                                                {supplierTab === 'credit' && part.bills > 0 && (
+                                                                    <button type="button" className="rec-btn is-settle" title={tr('Settle the total of this supplier', 'මෙම සැපයුම්කරුගේ මුළු එකතුව පියවන්න')}
+                                                                        onClick={(e) => { e.stopPropagation(); go('supplier', s.supplier_code, true); }}>{tr('Settle', 'පියවන්න')}</button>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
                                                 );
                                             })}
                                         </tbody>
                                     </table>
                                 </div>
                             </>
+                        )}
+
+                        {/* ---------- SUPPLIER bills (to pay or settled) ---------- */}
+                        {view === 'supplier' && supplierDetail && (
+                            <SupplierBillsPage key={selectedCode} code={selectedCode} detail={supplierDetail} tab={supplierTab} setTab={setSupplierTab} settleAll={settleAllOnOpen}
+                                reload={readSupplier} onEditLine={(line, sameItem) => { setEditingSiblings(sameItem); setEditingLine(line); }} />
                         )}
 
                         {/* ---------- CHEQUES ---------- */}
