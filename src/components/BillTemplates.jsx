@@ -18,13 +18,16 @@ const paymentLabel = (paymentType, salesData = []) => {
 };
 
 // Pack sheet: a separate page printed after the bill, in the same format as the supplier bill's
-// pack sheet (one column of pack weights per item, total and pack count at the bottom).
+// pack sheet (one column of pack weights per item and price, total and pack count at the bottom).
 // Printed only when an item was entered as more than one pack. The bill itself stays one line per item.
 const packDetailsPage = (salesData, billNo, customerName, width, date) => {
     if (!salesData.some(s => Array.isArray(s.pack_weights) && s.pack_weights.length > 1)) return '';
     let id = 0;
     const records = salesData.flatMap(s => (Array.isArray(s.pack_weights) && s.pack_weights.length ? s.pack_weights : [s.weight])
-        .map(w => ({ id: ++id, item_name: s.item_name || s.item_code || '', weight: w })));
+        .map((w, i) => ({
+            id: ++id, item_name: s.item_name || s.item_code || '', weight: w,
+            price_per_kg: s.pack_prices?.[i] ?? s.price_per_kg, // another price starts its own column
+        })));
     const sheet = supplierPackSheet(records, { supplier: customerName, billNo, date, width });
     return sheet ? `<div style="page-break-before:always; break-before:page;">${sheet}</div>` : '';
 };

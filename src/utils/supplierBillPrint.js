@@ -114,7 +114,7 @@ export const supplierPackDetailsPage = (billLines, { supplier, billNo, date, wid
 
 
 // Page 2 of the supplier bill (pack sheet): only the weights of the records, one column per
-// item name; an item with more weights than fit down the page carries on in the next column.
+// item name and price per kg (the same item at another price starts its own column); an item with more weights than fit down the page carries on in the next column.
 // Columns that would start too low on the paper go on another paper (its own heading, "1 / 2"),
 // except on roll paper (width in px / in), which has no page end. Printed when an item has more than one record. Page 1 stays the bill alone.
 const SHEET_BODY_MM = 104; // room under the heading of one quarter-A4 paper (105 x 148 mm)
@@ -130,11 +130,14 @@ export const supplierPackSheet = (records = [], { supplier, billNo, date, width 
     const columns = [];
     records.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach((r) => {
         const name = String(r.item_name || r.item_code || '').trim();
-        let col = columns.find((c) => c.name.toUpperCase() === name.toUpperCase());
-        if (!col) { col = { name, weights: [] }; columns.push(col); }
+        const price = parseFloat(r.price_per_kg ?? r.SupplierPricePerKg) || 0;
+        const item = name.toUpperCase();
+        let col = columns.find((c) => c.item === item && c.price === price);
+        if (!col) { col = { name, item, price, weights: [] }; columns.push(col); }
         col.weights.push(parseFloat(r.weight) || 0);
     });
-    if (!columns.some((c) => c.weights.length > 1)) return '';
+    // Nothing to list when every item is a single record (two prices of one item are two records)
+    if (!columns.some((c) => c.weights.length > 1) && new Set(columns.map((c) => c.item)).size === columns.length) return '';
     const n = (v) => (Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { maximumFractionDigits: 2 }));
     const chunks = [];
     columns.forEach((c) => {
