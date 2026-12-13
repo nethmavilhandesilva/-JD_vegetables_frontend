@@ -125,7 +125,7 @@ export default function CustomerList() {
       {/* --- CONTENT --- */}
       <div style={{ marginLeft: "260px", flexGrow: 1, padding: "30px", width: "calc(100vw - 260px)" }}>
         {!showForm ? (
-          <div style={{ backgroundColor: "var(--jd-panel-head)", borderRadius: "12px", padding: "24px", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
+          <div style={{ backgroundColor: "var(--jd-form-panel)", borderRadius: "12px", padding: "24px", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
             <h2 className="text-center text-white mb-4">{tr('Customer List', 'පාරිභෝගික ලැයිස්තුව')}</h2>
             
             <div className="row mb-3 align-items-center">

@@ -3,8 +3,8 @@
 }
 
 .report-card {
-    background-color: var(--jd-bar);
-    color: #ffffff;
+    background-color: var(--jd-form-panel-dark);
+    color: var(--text-strong);
     padding: 25px;
     border-radius: 10px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
@@ -22,7 +22,7 @@
 .company-name {
     margin: 0;
     font-size: 28px;
-    color: white;
+    color: var(--text-strong);
 }
 
 .print-btn {
@@ -41,7 +41,7 @@
 
 .right-info {
     font-size: 14px;
-    color: #ffffff;
+    color: var(--text-strong);
     margin-right: 15px;
 }
 

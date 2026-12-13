@@ -154,7 +154,7 @@ const SupplierList = () => {
         <div
           className="card shadow-lg border-0 rounded-4"
           style={{
-            backgroundColor: 'var(--jd-panel-head)',
+            backgroundColor: 'var(--jd-form-panel)',
             color: '#fff',
             overflow: 'hidden'
           }}

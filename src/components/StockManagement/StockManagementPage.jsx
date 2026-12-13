@@ -25,13 +25,13 @@ const styles = `
     body:has(.stock-mgmt) { display:block !important; }
     body:has(.stock-mgmt) #root, body:has(.stock-mgmt) .layout-main { width:100% !important; max-width:none !important; }
     .stock-mgmt { width:100%; max-width:1400px; margin:0 auto; text-align:left; padding-bottom:70px; }
-    .stock-mgmt .sm-card { background:var(--bg-card, #175E85); border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:14px; padding:16px; margin-bottom:16px; box-shadow:var(--shadow-card); color:#F2FAFD; }
-    .stock-mgmt .sm-label { display:block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:#CBE6F4; margin-bottom:5px; }
+    .stock-mgmt .sm-card { background:var(--bg-card, #175E85); border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:14px; padding:16px; margin-bottom:16px; box-shadow:var(--shadow-card); color:var(--text-primary, #F2FAFD); }
+    .stock-mgmt .sm-label { display:block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--text-secondary, #CBE6F4); margin-bottom:5px; }
     .stock-mgmt table { width:100%; border-collapse:collapse; }
-    .stock-mgmt thead th { background:var(--bg-table-head, #114B6B) !important; color:#F2FAFD !important; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:10px 10px; white-space:nowrap; position:sticky; top:0; z-index:1; }
+    .stock-mgmt thead th { background:var(--bg-table-head, #114B6B) !important; color:var(--text-primary, #F2FAFD) !important; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:10px 10px; white-space:nowrap; position:sticky; top:0; z-index:1; }
     .stock-mgmt tbody td { color:#0A2E44 !important; font-weight:700; padding:7px 10px; border-bottom:1px solid rgba(17,75,107,.12); vertical-align:middle; }
-    .stock-mgmt tbody tr td { background:#DCEFF8; }
-    .stock-mgmt tbody tr.sm-alt td { background:#CEE6F3; }
+    .stock-mgmt tbody tr td { background:var(--bg-table-row-odd, #DCEFF8); }
+    .stock-mgmt tbody tr.sm-alt td { background:var(--bg-table-row-even, #CEE6F3); }
     .stock-mgmt th + th, .stock-mgmt td + td { border-left:1px solid rgba(17,75,107,.15); }
     .stock-mgmt tbody tr.sm-first td { border-top:2px solid #7FB3CC; }
     .stock-mgmt td.sm-supcell { font-size:15px; }
@@ -43,10 +43,10 @@ const styles = `
     .stock-mgmt .sm-pos { color:#B45309 !important; }
     .stock-mgmt .sm-neg { color:#C0392B !important; }
     .stock-mgmt .sm-zero { color:#15803D !important; }
-    .stock-mgmt .sm-add .form-control { background:#DCEFF8 !important; color:#08273A !important; font-weight:700; }
+    .stock-mgmt .sm-add .form-control { background:var(--bg-input, #DCEFF8) !important; color:#08273A !important; font-weight:700; }
     .stock-mgmt .sm-manual { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#02689C; margin-left:6px; }
     .sm-modal-back { position:fixed; inset:0; background:rgba(5,25,38,.6); display:flex; align-items:center; justify-content:center; z-index:1100; }
-    .sm-modal { background:#175E85; color:#F2FAFD; border:1px solid rgba(144,224,239,.36); border-radius:14px; width:min(520px, 94vw); padding:18px; box-shadow:0 20px 40px rgba(0,0,0,.4); }
+    .sm-modal { background:var(--bg-card, #175E85); color:var(--text-primary, #F2FAFD); border:1px solid rgba(144,224,239,.36); border-radius:14px; width:min(520px, 94vw); padding:18px; box-shadow:0 20px 40px rgba(0,0,0,.4); }
     .sm-modal textarea { width:100%; min-height:120px; border-radius:10px; border:1px solid transparent; background:#DCEFF8; color:#08273A; padding:10px; font-weight:600; }
     .sm-modal textarea:focus { outline:none; border-color:#0096C7; box-shadow:0 0 0 3px rgba(0,150,199,.3); }
 `;
@@ -306,7 +306,7 @@ export default function StockManagementPage() {
             <div className="sm-card">
                 <div className="d-flex flex-wrap align-items-end gap-3">
                     <div>
-                        <h4 className="mb-1" style={{ color: '#F2FAFD', fontWeight: 700 }}>{tr('Stock Management', 'තොග කළමනාකරණය')}</h4>
+                        <h4 className="mb-1" style={{ color: 'var(--text-primary, #F2FAFD)', fontWeight: 700 }}>{tr('Stock Management', 'තොග කළමනාකරණය')}</h4>
                         <div style={{ fontSize: 13, color: '#98C7DF' }}>{periodText}</div>
                     </div>
                     <form className="d-flex flex-wrap align-items-end gap-2 ms-auto" onSubmit={showRange}>
@@ -341,7 +341,7 @@ export default function StockManagementPage() {
                     </div>
                 </div>
                 <form className="sm-add d-flex flex-wrap align-items-end gap-2 mt-3 pt-3" style={{ borderTop: '1px solid rgba(144,224,239,.22)' }} onSubmit={addRecord}>
-                    <div style={{ fontWeight: 700, color: '#F2FAFD', alignSelf: 'center', marginRight: 6 }}>{tr('Add record', 'වාර්තාවක් එක් කරන්න')}</div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary, #F2FAFD)', alignSelf: 'center', marginRight: 6 }}>{tr('Add record', 'වාර්තාවක් එක් කරන්න')}</div>
                     <div>
                         <label className="sm-label" htmlFor="sm-new-sup">{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</label>
                         <input id="sm-new-sup" className="form-control form-control-sm" list="sm-sup-list" style={{ width: 130, textTransform: 'uppercase' }}
@@ -422,12 +422,12 @@ export default function StockManagementPage() {
             {note && (
                 <div className="sm-modal-back" onClick={() => setNote(null)}>
                     <div className="sm-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
-                        <h5 style={{ color: '#F2FAFD', fontWeight: 700, marginBottom: 4 }}>{tr('Remaining balance', 'ඉතිරි ශේෂය')}</h5>
-                        <div style={{ fontSize: 13, color: '#CBE6F4', marginBottom: 12 }}>
+                        <h5 style={{ color: 'var(--text-primary, #F2FAFD)', fontWeight: 700, marginBottom: 4 }}>{tr('Remaining balance', 'ඉතිරි ශේෂය')}</h5>
+                        <div style={{ fontSize: 13, color: 'var(--text-secondary, #CBE6F4)', marginBottom: 12 }}>
                             {note.row.supplier_code} · {note.row.item_code} {note.row.item_name ? `(${note.row.item_name})` : ''}
                             {diffOf(note.row.bought_packs, note.row.sold_packs) !== null && <> · {tr('Balance', 'ශේෂය')}: <b>{qty(diffOf(note.row.bought_packs, note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
                         </div>
-                        <label className="sm-label" htmlFor="sm-note" style={{ display: 'block', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: '#CBE6F4', marginBottom: 5 }}>
+                        <label className="sm-label" htmlFor="sm-note" style={{ display: 'block', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text-secondary, #CBE6F4)', marginBottom: 5 }}>
                             {tr('Description', 'විස්තරය')}
                         </label>
                         <textarea id="sm-note" autoFocus maxLength={2000} value={note.text} onChange={e => setNote(n => ({ ...n, text: e.target.value }))}

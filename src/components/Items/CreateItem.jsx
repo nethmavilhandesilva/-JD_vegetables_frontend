@@ -140,7 +140,7 @@ const CreateItem = () => {
                 </div>
             </div>
             <style jsx>{`
-                .custom-card { background-color: var(--jd-panel-head) !important; border-radius: 12px; padding: 24px; }
+                .custom-card { background-color: var(--jd-form-panel) !important; border-radius: 12px; padding: 24px; }
                 body { background: var(--jd-page-bg); }
                 .form-label { font-weight: 700; color: #000000; }
             `}</style>

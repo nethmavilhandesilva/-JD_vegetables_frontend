@@ -172,7 +172,7 @@ const ReportContent = ({ data }) => {
     let paidTotal = 0;
 
     return (
-        <div className="card shadow-lg border-0 rounded-3 overflow-hidden w-100" style={{ backgroundColor: 'var(--jd-panel-head)', color: 'white' }}>
+        <div className="card shadow-lg border-0 rounded-3 overflow-hidden w-100" style={{ backgroundColor: 'var(--jd-form-panel)', color: 'white' }}>
             {/* Report Header */}
             <div className="p-4 border-bottom border-success border-opacity-25">
                 <div className="d-flex justify-content-between align-items-center">

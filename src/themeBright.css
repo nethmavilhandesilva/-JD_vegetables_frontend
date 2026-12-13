@@ -1,0 +1,309 @@
+/* =====================================================================
+   JD Vegetables - bright theme, for reading the screen in sunlight.
+
+   Used only while <html data-theme="bright"> is set (the sun button next to
+   the language button, see theme/themeMode.jsx). The normal theme stays in
+   theme.css; this file gives its colour names new values:
+     - white pages and panels, near-black bold text, strong borders
+     - menus, window headers and table heads stay dark navy with white text
+   Screen only, so printed bills are the same in both themes.
+   ===================================================================== */
+
+@media screen {
+:root:root[data-theme="bright"] {
+  color-scheme: light;
+
+  --bg-canvas: #E6EEF4;
+  --bg-header: #062A40;
+  --bg-header-elevated: #0B3C5D;
+  --bg-card: #FFFFFF;
+  --bg-card-subtle: #EDF4F9;
+  --bg-side-hover: #D3E7F5;
+  --bg-input: #FFFFFF;
+  --bg-input-off: #DDE6EC;
+  --bg-table-head: #0B3C5D;
+  --bg-table-row-odd: #FFFFFF;
+  --bg-table-row-even: #EAF2F8;
+  --bg-table-hover: #CFE5F4;
+  --bg-table-selected: #A9D4F0;
+  --bg-footer: #062A40;
+  --text-primary: #06121A;
+  --text-secondary: #17303F;
+  --text-muted: #2E4756;
+  --text-strong: #000000;
+  --text-input: #000000;
+  --text-input-muted: #465C69;
+  --text-table: #06121A;
+  --text-table-secondary: #1E3A4B;
+  --border-subtle: #8FA9B8;
+  --border-strong: #4F6E80;
+  --input-line: #4F6E80;
+  --accent-primary: #005F8F;
+  --accent-primary-hover: #004A70;
+  --accent-soft: #D3E7F5;
+  --accent-soft-text: #004F7D;
+  --green-text: #0B5A28;
+  --yellow-text: #7A3E00;
+  --cyan-text: #004F7D;
+  --orange-text: #8A3B00;
+  --danger-bg: #B3131F;
+  --danger-text: #A80012;
+  --amber-text: #8A3B00;
+  --total-text: #003E66;
+  --table-green: #0B5A28;
+  --table-red: #A80012;
+  --well: #DCE8F0;
+  --well-mid: #E3ECF2;
+  --well-soft: #EDF4F9;
+  --btn-soft: #E3ECF2;
+  --btn-soft-hover: #CBDDE9;
+  --btn-outline-hover: #DCE8F0;
+  --side-item: #EDF4F9;
+  --side-item-hover: #D3E7F5;
+  --side-item-open: #A9D4F0;
+  --side-item-line: #7C99AA;
+  --count-bg: #FFFFFF;
+  --payable-bg: #D3E7F5;
+  --jd-form-panel: #FFFFFF;
+  --jd-form-panel-dark: #FFFFFF;
+  --shadow-card: 0 2px 6px rgba(6, 18, 26, 0.18);
+
+  --bs-primary: #005F8F;
+  --bs-primary-rgb: 0, 95, 143;
+  --bs-link-color: #004F7D;
+  --bs-link-color-rgb: 0, 79, 125;
+  --bs-link-hover-color: #003E66;
+}
+
+@scope (html[data-theme="bright"]) to (.jd-paper) {
+  /* ---------------- Dark navy areas: light text inside them ---------------- */
+  nav.navbar,
+  .dropdown-menu,
+  .card-header,
+  .card-footer,
+  .modal-header,
+  .modal-footer,
+  thead,
+  tfoot,
+  .table-dark,
+  .se-side-head,
+  .bill-head,
+  .bg-success:not(.badge),
+  .bg-primary:not(.badge),
+  [style*="var(--jd-bar"]:not(input):not(select),
+  [style*="var(--jd-panel-head"]:not(input):not(select),
+  [style*="var(--bg-header-elevated"]:not(input):not(select),
+  [style*="background: rgb(27, 94, 32)"],
+  [style*="background: linear-gradient(135deg, rgb(27, 94, 32)"] {
+    --text-primary: #FFFFFF;
+    --text-secondary: #F1F8FC;
+    --text-muted: #DCEBF4;
+    --text-strong: #FFFFFF;
+    --border-subtle: rgba(255, 255, 255, 0.35);
+    --border-strong: rgba(255, 255, 255, 0.65);
+    --accent-soft-text: #B5EEFB;
+    --green-text: #A5F3C7;
+    --yellow-text: #FFE27A;
+    --cyan-text: #C4F1FA;
+    --orange-text: #FFC56B;
+    --danger-text: #FFC2C7;
+    --accent-soft: rgba(255, 255, 255, 0.2);
+    --count-bg: rgba(255, 255, 255, 0.2);
+    --btn-soft: rgba(255, 255, 255, 0.16);
+    --btn-soft-hover: rgba(255, 255, 255, 0.28);
+    --btn-outline-hover: rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+  }
+  /* The button that is switched on (EN / sun) is solid white on the dark bar */
+  nav.navbar .btn-group .btn-light { background-color: #FFFFFF !important; color: #06121A !important; border-color: #FFFFFF !important; }
+
+  /* ---------------- Fonts: bigger and bolder ---------------- */
+  :scope body { font-size: 15px; font-weight: 500; }
+  :scope:scope .form-label,
+  :scope:scope .col-form-label,
+  :scope .se-label,
+  :scope .se-stat-label,
+  :scope .se-items-title { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+  :scope .se-label { font-size: 11.5px; }
+  :scope .form-control,
+  :scope .form-select { font-weight: 600; }
+  :scope .table { font-size: 0.9rem; font-weight: 600; }
+  :scope:scope table thead th { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+  :scope .center-form table.se-table th { font-size: 12px !important; font-weight: 700; letter-spacing: 0.02em; }
+  :scope .center-form table.se-table td { font-size: 14px; border-bottom-color: #A9BECB !important; }
+  :scope .navbar .btn,
+  :scope .navbar .nav-link { font-weight: 700; }
+  :scope .btn,
+  :scope .se-check,
+  :scope .form-check-label { font-weight: 700; }
+  :scope .se-side-time,
+  :scope .se-side-pill,
+  :scope .se-side-pending,
+  :scope .se-lastbill,
+  :scope .se-kbd,
+  :scope .se-stat-note { font-size: 12px; font-weight: 600; }
+  :scope .se-side-code { font-weight: 700; }
+
+  /* ---------------- Lines that were faint ---------------- */
+  .table { --bs-table-border-color: #A9BECB; }
+  :scope .form-control:focus,
+  :scope .form-select:focus,
+  :scope input:focus,
+  :scope select:focus,
+  :scope textarea:focus { border-color: #005F8F !important; box-shadow: 0 0 0 3px rgba(0, 95, 143, 0.35) !important; }
+  :scope .se-side-item.is-selected { box-shadow: inset 5px 0 0 #005F8F; }
+  :scope input[type="checkbox"],
+  :scope input[type="radio"] { border-color: #17303F; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #D5E1E9; }
+  ::-webkit-scrollbar-thumb,
+  ::-webkit-scrollbar-thumb:hover { background: #4F6E80; }
+  :scope .btn-outline-success { border-color: var(--green-text) !important; }
+  :scope .btn-outline-danger { border-color: var(--danger-text) !important; }
+
+  /* ---------------- White text written for the dark panels ---------------- */
+  .text-white { color: var(--text-strong) !important; }
+  .text-white-50 { color: var(--text-muted) !important; }
+  .btn-close { filter: none; }
+  :is(.modal-header, .card-header) .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+
+  /* ---------------- Big form and list panels become white ---------------- */
+  [style*="var(--jd-form-panel"],
+  .report-card, .custom-card, .bg-custom-dark { color: var(--text-primary) !important; border: 1px solid var(--border-subtle); }
+  .text-light { color: var(--text-strong) !important; }
+
+  /* ---------------- Inline colours written in the pages ---------------- */
+  /* Old navy / black panels are white here, so their own text turns dark */
+  :scope:scope:scope :is(
+    [style*="background-color: rgb(17, 20, 57)"], [style*="background: rgb(17, 20, 57)"],
+    [style*="background-color: rgb(13, 13, 77)"], [style*="background: rgb(13, 13, 77)"],
+    [style*="background-color: rgb(9, 29, 61)"], [style*="background: rgb(9, 29, 61)"],
+    [style*="background-color: rgb(17, 34, 64)"], [style*="background: rgb(17, 34, 64)"],
+    [style*="background-color: rgb(17, 24, 39)"], [style*="background: rgb(17, 24, 39)"],
+    [style*="background-color: rgb(31, 41, 55)"], [style*="background: rgb(31, 41, 55)"],
+    [style*="background-color: rgb(0, 31, 63)"], [style*="background: rgb(0, 31, 63)"],
+    [style*="background-color: rgb(10, 25, 47)"], [style*="background: rgb(10, 25, 47)"],
+    [style*="background-color: rgb(2, 6, 23)"], [style*="background: rgb(2, 6, 23)"],
+    [style*="background-color: rgb(15, 23, 42)"], [style*="background: rgb(15, 23, 42)"],
+    [style*="background-color: rgb(30, 41, 59)"], [style*="background: rgb(30, 41, 59)"],
+    [style*="background-color: rgb(33, 37, 41)"], [style*="background: rgb(33, 37, 41)"],
+    [style*="background-color: rgb(52, 58, 64)"], [style*="background: rgb(52, 58, 64)"],
+    [style*="background-color: rgb(51, 51, 51)"], [style*="background: rgb(51, 51, 51)"],
+    [style*="background-color: rgb(0, 0, 0)"], [style*="background: rgb(0, 0, 0)"],
+    [style*="background-color: rgb(13, 35, 71)"], [style*="background: rgb(13, 35, 71)"],
+    [style*="background-color: rgb(15, 42, 28)"], [style*="background: rgb(15, 42, 28)"],
+    [style*="background-color: var(--jd-panel)"],
+    [style*="background: var(--jd-panel)"],
+    [style*="background-color: var(--jd-page-bg)"],
+    [style*="background: var(--jd-page-bg)"]
+  ):not(button):not(.btn):not(input):not(select):not(th):not(td) { color: var(--text-primary) !important; }
+  /* Light text colours -> dark ones of the same meaning. Text with its own background keeps its colour. */
+  :scope:scope:scope :is(
+    [style^="color: white"], [style*=" color: white"],
+    [style^="color: rgb(255, 255, 255)"], [style*=" color: rgb(255, 255, 255)"],
+    [style^="color: rgb(242, 250, 253)"], [style*=" color: rgb(242, 250, 253)"]
+  ):not([style*="background"]):not(.btn):not(.btn *) { color: var(--text-strong) !important; }
+  :scope:scope:scope :is(
+    [style^="color: rgb(203, 213, 225)"], [style*=" color: rgb(203, 213, 225)"],
+    [style^="color: rgb(156, 163, 175)"], [style*=" color: rgb(156, 163, 175)"],
+    [style^="color: rgb(148, 163, 184)"], [style*=" color: rgb(148, 163, 184)"],
+    [style^="color: rgb(221, 221, 221)"], [style*=" color: rgb(221, 221, 221)"],
+    [style^="color: rgb(238, 238, 238)"], [style*=" color: rgb(238, 238, 238)"],
+    [style^="color: rgb(170, 170, 170)"], [style*=" color: rgb(170, 170, 170)"],
+    [style^="color: rgb(219, 234, 254)"], [style*=" color: rgb(219, 234, 254)"],
+    [style^="color: rgb(204, 214, 246)"], [style*=" color: rgb(204, 214, 246)"],
+    [style^="color: rgb(136, 146, 176)"], [style*=" color: rgb(136, 146, 176)"],
+    [style^="color: rgb(152, 199, 223)"], [style*=" color: rgb(152, 199, 223)"],
+    [style^="color: rgb(136, 136, 136)"], [style*=" color: rgb(136, 136, 136)"],
+    [style^="color: rgb(204, 204, 204)"], [style*=" color: rgb(204, 204, 204)"],
+    [style^="color: rgb(226, 232, 240)"], [style*=" color: rgb(226, 232, 240)"]
+  ):not([style*="background"]):not(.btn):not(.btn *) { color: var(--text-muted) !important; }
+  :scope:scope:scope :is(
+    [style^="color: rgb(250, 204, 21)"], [style*=" color: rgb(250, 204, 21)"],
+    [style^="color: rgb(255, 193, 7)"], [style*=" color: rgb(255, 193, 7)"],
+    [style^="color: rgb(255, 215, 0)"], [style*=" color: rgb(255, 215, 0)"],
+    [style^="color: rgb(245, 158, 11)"], [style*=" color: rgb(245, 158, 11)"],
+    [style^="color: rgb(254, 243, 199)"], [style*=" color: rgb(254, 243, 199)"],
+    [style^="color: rgb(255, 207, 63)"], [style*=" color: rgb(255, 207, 63)"],
+    [style^="color: orange"], [style*=" color: orange"]
+  ):not([style*="background"]):not(.btn):not(.btn *) { color: var(--yellow-text) !important; }
+  :scope:scope:scope :is(
+    [style^="color: rgb(96, 165, 250)"], [style*=" color: rgb(96, 165, 250)"],
+    [style^="color: rgb(167, 139, 250)"], [style*=" color: rgb(167, 139, 250)"],
+    [style^="color: rgb(30, 136, 229)"], [style*=" color: rgb(30, 136, 229)"],
+    [style^="color: rgb(124, 226, 247)"], [style*=" color: rgb(124, 226, 247)"],
+    [style^="color: rgb(23, 162, 184)"], [style*=" color: rgb(23, 162, 184)"],
+    [style^="color: rgb(0, 123, 255)"], [style*=" color: rgb(0, 123, 255)"],
+    [style^="color: rgb(100, 255, 218)"], [style*=" color: rgb(100, 255, 218)"],
+    [style^="color: rgb(56, 189, 248)"], [style*=" color: rgb(56, 189, 248)"]
+  ):not([style*="background"]):not(.btn):not(.btn *) { color: var(--cyan-text) !important; }
+  :scope:scope:scope :is(
+    [style^="color: rgb(248, 113, 113)"], [style*=" color: rgb(248, 113, 113)"],
+    [style^="color: rgb(255, 68, 68)"], [style*=" color: rgb(255, 68, 68)"],
+    [style^="color: rgb(231, 74, 59)"], [style*=" color: rgb(231, 74, 59)"],
+    [style^="color: rgb(220, 53, 69)"], [style*=" color: rgb(220, 53, 69)"],
+    [style^="color: rgb(231, 76, 60)"], [style*=" color: rgb(231, 76, 60)"],
+    [style^="color: red"], [style*=" color: red"]
+  ):not([style*="background"]):not(.btn):not(.btn *) { color: var(--danger-text) !important; }
+  :scope:scope:scope :is(
+    [style^="color: rgb(74, 222, 128)"], [style*=" color: rgb(74, 222, 128)"],
+    [style^="color: rgb(40, 167, 69)"], [style*=" color: rgb(40, 167, 69)"],
+    [style^="color: rgb(22, 163, 74)"], [style*=" color: rgb(22, 163, 74)"],
+    [style^="color: rgb(28, 200, 138)"], [style*=" color: rgb(28, 200, 138)"],
+    [style^="color: rgb(46, 204, 113)"], [style*=" color: rgb(46, 204, 113)"],
+    [style^="color: rgb(0, 255, 0)"], [style*=" color: rgb(0, 255, 0)"],
+    [style^="color: green"], [style*=" color: green"]
+  ):not([style*="background"]):not(.btn):not(.btn *) { color: var(--green-text) !important; }
+  /* Coloured buttons: deeper colour behind the white text */
+  :scope:scope:scope :is(button, a, th)[style*="background-color: rgb(40, 167, 69)"] { background-color: #0F6B2E !important; }
+  :scope:scope:scope :is(button, a, th)[style*="background-color: rgb(23, 162, 184)"] { background-color: #0B6477 !important; }
+  :scope:scope:scope :is(button, a, th)[style*="background-color: rgb(232, 62, 140)"] { background-color: #A8145A !important; }
+  :scope:scope:scope :is(button, a, th)[style*="background-color: rgb(0, 123, 255)"] { background-color: #0056B3 !important; }
+  :scope:scope:scope :is(button, a, th)[style*="background-color: rgb(0, 150, 199)"] { background-color: #005F8F !important; }
+  :scope:scope:scope :is(button, a, th)[style*="background-color: rgb(30, 136, 229)"] { background-color: #0B5CAD !important; }
+  .btn-warning,
+  .btn-warning * { color: #06121A !important; }
+  .btn-success { background-color: #0F6B2E !important; border-color: #0F6B2E !important; }
+  .btn-outline-warning { color: var(--yellow-text) !important; border-color: var(--yellow-text) !important; }
+  :scope .se-seg-btn.is-credit { background: #B3131F; }
+  :scope .se-seg-btn.is-cash { background: #005F8F; }
+
+  /* ---------------- Income / Expenses report ---------------- */
+  :scope .table { background-color: transparent; }
+  :scope .fr-row-a td { background-color: #5A00C2; }
+  :scope .fr-row-b td { background-color: #A3009F; }
+  :scope .fr-loans { background-color: #FFFFFF; border: 1px solid var(--border-strong); }
+  :scope .fr-loans td { color: #06121A; border-color: #A9BECB; }
+
+  /* ---------------- Sign in / register ---------------- */
+  .lp-root { --lp-green-500: #005F8F; --lp-muted: #2E4756; --lp-border: #4F6E80; }
+  .lp-root { background: #E6EEF4; }
+  .lp-root .lp-bg-orb { display: none; }
+  .lp-root .btn-group .btn-light { background-color: #005F8F !important; color: #FFFFFF !important; border-color: #005F8F !important; }
+
+  /* ---------------- Single screens ---------------- */
+  :scope .custom-card { background-color: var(--jd-form-panel-dark) !important; }
+  :scope .custom-card label,
+  :scope .custom-card :is(h3, h4) { color: var(--text-primary); }
+  :scope .card-header.bg-dark { background-color: var(--bg-header-elevated) !important; }
+  /* count next to Printed / Unprinted */
+  :scope:scope:scope .nsb-sidebar span[style*="background: rgb(0, 0, 0)"] { background: rgba(255, 255, 255, 0.2) !important; }
+  /* date / filter boxes on top of the Supplier Report */
+  :scope:scope:scope div[style*="background-color: rgb(73, 80, 87)"] { background-color: var(--bg-card-subtle) !important; border: 1px solid var(--border-strong); }
+  /* switched-off halves of the Supplier / Customer bill and Credit / Cash buttons */
+  :scope button[style*="; color: rgb(167, 139, 250)"] { color: #4C1D95 !important; }
+  :scope button[style*=" color: rgb(22, 163, 74)"] { color: #0B5A28 !important; }
+  /* the typing cursor box inside the pick lists must not show its own frame */
+  :scope input[role="combobox"],
+  :scope input[role="combobox"]:focus { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+  :scope button[style*="background-color: rgb(167, 139, 250)"] { background-color: #4C1D95 !important; color: #FFFFFF !important; }
+  :scope button[style*="background-color: rgb(0, 150, 199)"] { color: #FFFFFF !important; }
+  /* dark rows and totals box written in the loan report / Supplier Report */
+  :scope:scope:scope :is(tr, td, div):is([style*="background-color: rgb(17, 34, 64)"], [style*="background-color: rgb(13, 27, 51)"], [style*="background-color: rgb(15, 42, 28)"]) { background-color: #FFFFFF !important; }
+  :scope tr[style*="background-color: rgb(13, 27, 51)"] { background-color: var(--bg-table-row-even) !important; }
+  :scope .nav-link.active.bg-success { background-color: #0B3C5D !important; color: #FFFFFF !important; }
+  :scope :is(td, span, div)[style*=" color: rgb(255, 77, 77)"] { color: var(--danger-text) !important; }
+  :scope :is(td, span, div)[style*="color: rgb(239, 108, 0)"] { color: var(--orange-text) !important; }
+  :scope span[style*="color: rgb(30, 136, 229)"] { color: var(--cyan-text) !important; }
+}
+}

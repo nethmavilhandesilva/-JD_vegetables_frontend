@@ -159,7 +159,7 @@ const LoanReportView = () => {
 
             {/* --- MAIN CONTENT AREA --- */}
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px', width: 'calc(100vw - 260px)' }}>
-                <div className="card shadow-lg border-0 rounded-4" style={{ backgroundColor: 'var(--jd-panel-head)', color: '#fff', overflow: 'hidden' }}>
+                <div className="card shadow-lg border-0 rounded-4" style={{ backgroundColor: 'var(--jd-form-panel)', color: '#fff', overflow: 'hidden' }}>
                     <div className="card-header border-0 py-4 text-center">
                         <h2 className="fw-bold mb-0">{companyName}</h2>
                         <h4 className="opacity-75">{tr('Loan Report', 'ණය වාර්තාව (Loan Report)')}</h4>

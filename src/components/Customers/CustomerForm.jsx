@@ -177,7 +177,7 @@ export default function CustomerForm({ customer, onSubmit, onCancel }) {
     >
       <div
         style={{
-          backgroundColor: "var(--jd-panel-head)",
+          backgroundColor: "var(--jd-form-panel)",
           borderRadius: "16px",
           padding: "40px",
           width: "100%",

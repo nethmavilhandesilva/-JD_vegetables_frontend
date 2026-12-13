@@ -14,6 +14,7 @@ import AccountsModal from '../Accounts/AccountsModal';
 import { SHOP_NAME } from '../../config/shop';
 import { APP_BASE } from '../../config/paths';
 import { tr, LanguageToggle } from '../../i18n/language';
+import { ThemeToggle } from '../../theme/themeMode';
 import { setWorkingDate } from '../../utils/billDate';
 import { useQuery } from '@tanstack/react-query';
 import { settingsQuery } from '../../queries/salesEntryQueries';
@@ -277,9 +278,10 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                         </div>
 
                         {user && (
-                            <div className="d-flex align-items-center text-white py-2 py-lg-0">
+                            <div className="d-flex align-items-center text-white py-2 py-lg-0 nav-right">
                                 <span className="me-3 fw-bold" style={{ color: '#ff4444', fontSize: '1.1rem' }}>{settingValue}</span>
-                                <LanguageToggle className="me-3" />
+                                <LanguageToggle className="me-2" />
+                                <ThemeToggle className="me-3" />
                                 <button onClick={handleLogout} className="btn btn-sm btn-outline-light" style={{ fontWeight: 'bold' }}>{tr('Logout', 'ඉවත් වන්න')}</button>
                             </div>
                         )}

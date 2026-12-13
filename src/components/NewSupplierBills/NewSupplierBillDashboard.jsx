@@ -812,9 +812,9 @@ export default function NewSupplierBillDashboard({ printMode = 'a4' }) {
                     --bs-table-color:#ffffff; --bs-table-bg:var(--bg-table-head, #114B6B);
                     background-color:var(--bg-table-head, #114B6B) !important; color:#ffffff !important; white-space:nowrap;
                 }
-                .new-supplier-bills .stat { background:var(--bg-card-subtle, #145376); color:#F2FAFD; border-radius:8px; padding:10px 12px; border-left:4px solid #0096C7; }
+                .new-supplier-bills .stat { background:var(--bg-card-subtle, #145376); color:var(--text-primary, #F2FAFD); border-radius:8px; padding:10px 12px; border-left:4px solid #0096C7; }
                 .new-supplier-bills .stat .v { font-size:1.15rem; font-weight:700; }
-                .new-supplier-bills .stat .l { font-size:.8rem; color:#98C7DF; }
+                .new-supplier-bills .stat .l { font-size:.8rem; color:var(--text-muted, #98C7DF); }
             `}</style>
 
             <div className="nsb-grid">

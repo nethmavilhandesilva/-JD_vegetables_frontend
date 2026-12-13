@@ -5,6 +5,7 @@ import { SHOP_NAME, SHOP_PHONE, SHOP_PHONE_PRIMARY } from "../../config/shop";
 import { APP_BASE } from "../../config/paths";
 import "./LoginPage.css";
 import { tr, LanguageToggle } from '../../i18n/language';
+import { ThemeToggle } from '../../theme/themeMode';
 import jdLogo from '../../assets/jd-logo.png';
 
 // 0-4 score used for the strength bar under each password
@@ -149,7 +150,7 @@ const RegisterPage = () => {
         {/* Form side */}
         <div className="lp-form-side">
           <div className="lp-form-head">
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}><LanguageToggle /></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 8 }}><LanguageToggle /><ThemeToggle /></div>
             <h2>{tr('Register', 'ලියාපදිංචි වන්න')}</h2>
             <p>{tr('Register a new user with two passwords', 'මුරපද දෙකක් සමඟ නව පරිශීලකයෙකු ලියාපදිංචි කරන්න')}</p>
           </div>

@@ -198,7 +198,7 @@ const EditSupplier = () => {
 
             <div style={{ marginLeft: '260px', padding: '60px 40px' }}>
                 <div className="col-12">
-                    <div className="p-5 rounded-4 shadow-lg text-light" style={{ backgroundColor: 'var(--jd-bar)' }}>
+                    <div className="p-5 rounded-4 shadow-lg text-light" style={{ backgroundColor: 'var(--jd-form-panel-dark)' }}>
 
                         <h2 className="text-center mb-5 fw-bold" style={{ fontSize: '2.5rem' }}>
                             {tr('✏️ Edit Supplier', '✏️ සැපයුම්කරු සංස්කරණය')}

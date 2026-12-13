@@ -113,7 +113,7 @@ const EditItem = () => {
                 </div>
             </form>
             <style jsx>{`
-                .form-card { background-color: var(--jd-panel-head) !important; border-radius: 12px; padding: 24px; max-width: 600px; margin: 40px auto; }
+                .form-card { background-color: var(--jd-form-panel) !important; border-radius: 12px; padding: 24px; max-width: 600px; margin: 40px auto; }
                 .form-label { font-weight: 700; color: #000000; }
                 body { background: var(--jd-page-bg); }
             `}</style>

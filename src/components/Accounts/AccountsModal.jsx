@@ -38,20 +38,20 @@ const emptyWorker = { name: '', phone: '', nic: '', address: '', job_role: '', d
 
 const styles = `
     .accounts-modal .table thead th, .accounts-modal .table thead th * {
-        --bs-table-color:#F2FAFD; --bs-table-bg:var(--bg-table-head, #114B6B);
-        background-color:var(--bg-table-head, #114B6B) !important; color:#F2FAFD !important; white-space:nowrap;
+        --bs-table-color:var(--text-primary, #F2FAFD); --bs-table-bg:var(--bg-table-head, #114B6B);
+        background-color:var(--bg-table-head, #114B6B) !important; color:var(--text-primary, #F2FAFD) !important; white-space:nowrap;
     }
     .accounts-modal .pick-card { border:1px solid var(--border-strong, rgba(144,224,239,.36)); border-radius:12px; padding:28px 16px; text-align:center;
-        background:var(--bg-card-subtle, #145376); color:#F2FAFD; cursor:pointer; transition:transform .1s, box-shadow .1s, background-color .1s; width:100%; }
-    .accounts-modal .pick-card:hover { transform:translateY(-2px); background:#1A6893; box-shadow:0 8px 20px -4px rgba(5,25,38,.32); }
-    .accounts-modal .pick-card .material-icons { font-size:48px; color:#7CE2F7; }
+        background:var(--bg-card-subtle, #145376); color:var(--text-primary, #F2FAFD); cursor:pointer; transition:transform .1s, box-shadow .1s, background-color .1s; width:100%; }
+    .accounts-modal .pick-card:hover { transform:translateY(-2px); background:var(--bg-side-hover, #1A6893); box-shadow:0 8px 20px -4px rgba(5,25,38,.32); }
+    .accounts-modal .pick-card .material-icons { font-size:48px; color:var(--accent-soft-text, #7CE2F7); }
     .accounts-modal .pick-card * { color:inherit; }
-    .accounts-modal .pick-card .text-muted, .accounts-modal .pick-card small { color:#98C7DF !important; }
+    .accounts-modal .pick-card .text-muted, .accounts-modal .pick-card small { color:var(--text-muted, #98C7DF) !important; }
     .accounts-modal .clickable { cursor:pointer; }
     .accounts-modal .clickable:hover td { background:var(--bg-table-hover, #BCE0F2) !important; }
     .accounts-modal .folder-arrow { display:inline-block; width:1.1em; font-size:.85rem; color:inherit; }
     .accounts-modal .folder-btn { border:0; background:transparent; color:inherit; font-weight:700; font-size:1.2rem; padding:0; }
-    .accounts-modal tr.is-open > td { background:#BCE0F2 !important; }
+    .accounts-modal tr.is-open > td { background:var(--bg-table-hover, #BCE0F2) !important; }
     .accounts-modal tr.in-folder > td { background:#F7FCFE !important; }
     .accounts-modal tr.in-folder > td:first-child { padding-left:34px; }
     .accounts-modal tr.in-folder.is-last > td { border-bottom:2px solid #0E4766 !important; }
@@ -64,7 +64,7 @@ const styles = `
     .accounts-modal .settle-ask, .accounts-modal .settle-ask div, .accounts-modal .settle-ask span, .accounts-modal .settle-ask label { color:#08273A !important; }
     .accounts-modal .supplier-bills { font-size:.84rem; }
     .accounts-modal .bill-card { border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:10px; margin-bottom:14px; overflow:hidden; background:var(--bg-card-subtle, #145376); }
-    .accounts-modal .bill-card .bill-head { background:var(--bg-header-elevated, #0E4766); color:#F2FAFD; padding:8px 12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-weight:600; }
+    .accounts-modal .bill-card .bill-head { background:var(--bg-header-elevated, #0E4766); color:var(--text-primary, #F2FAFD); padding:8px 12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-weight:600; }
 `;
 
 // All bills of one customer (GET /accounts/customers/{code}) with what was received and what is left

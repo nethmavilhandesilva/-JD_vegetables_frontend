@@ -2973,7 +2973,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                     }}
                                                     title={lane ? tr('Back to one bill', 'එක් බිලකට ආපසු') : tr('Enter two bills at once on this screen', 'මෙම තිරයේ බිල්පත් දෙකක් එකවර ඇතුළත් කරන්න')}
                                                     style={{ padding: '4px 12px', borderRadius: '6px', fontWeight: 'bold', fontSize: '0.95rem', cursor: 'pointer', whiteSpace: 'nowrap',
-                                                        border: '1px solid rgba(144,224,239,0.36)', backgroundColor: lane ? '#0096C7' : 'rgba(255,255,255,0.06)', color: '#F2FAFD', height: '38px', fontSize: '0.85rem', fontWeight: 600, borderRadius: '0.6rem', padding: '0 14px' }}>
+                                                        border: '1px solid rgba(144,224,239,0.36)', backgroundColor: lane ? '#0096C7' : 'rgba(255,255,255,0.06)', color: 'var(--text-primary, #F2FAFD)', height: '38px', fontSize: '0.85rem', fontWeight: 600, borderRadius: '0.6rem', padding: '0 14px' }}>
                                                     {lane ? `✕ ${tr('Single bill', 'තනි බිල')}` : `⧉  ${tr('Dual Bill', 'ද්විත්ව බිල')}`}
                                                 </button>
                                             )}
@@ -3536,7 +3536,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 }}
                                             >
                                                 <span style={{ color: "var(--text-secondary)", fontSize: "12px" }}>
-                                                    Total Records: <b className="jd-mono" style={{ color: "#F2FAFD" }}>{allSalesRecords.length}</b>
+                                                    Total Records: <b className="jd-mono" style={{ color: "var(--text-primary, #F2FAFD)" }}>{allSalesRecords.length}</b>
                                                 </span>
 
                                                 <span style={{ color: "var(--text-secondary)", fontSize: "12px" }} className="jd-mono">

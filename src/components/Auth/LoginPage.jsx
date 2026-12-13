@@ -4,6 +4,7 @@ import { SHOP_PHONE, SHOP_PHONE_PRIMARY } from "../../config/shop";
 import "./LoginPage.css";
 import { APP_BASE } from "../../config/paths";
 import { tr, LanguageToggle } from '../../i18n/language';
+import { ThemeToggle } from '../../theme/themeMode';
 import jdLogo from "../../assets/jd-logo.png";
 
 // The market basket on the brand side: every vegetable piled into one basket.
@@ -208,7 +209,7 @@ const LoginPage = () => {
           <div className="lp-form-head">
             <div className="lp-form-top">
               <span className="lp-greet">👋 {greeting()}</span>
-              <LanguageToggle />
+              <div style={{ display: 'flex', gap: 8 }}><LanguageToggle /><ThemeToggle /></div>
             </div>
             <h2>{tr('Sign In', 'පිවිසෙන්න')}</h2>
             <p>{tr("Sign in to manage today's stock and sales", 'අද තොග සහ විකුණුම් කළමනාකරණයට පිවිසෙන්න')}</p>

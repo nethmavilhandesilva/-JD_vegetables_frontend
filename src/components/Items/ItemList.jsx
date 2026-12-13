@@ -141,7 +141,7 @@ const ItemList = () => {
             <div style={{ marginLeft: '260px', flexGrow: 1, padding: '30px', width: 'calc(100vw - 260px)' }}>
                 <div
                     style={{
-                        backgroundColor: 'var(--jd-panel-head)',
+                        backgroundColor: 'var(--jd-form-panel)',
                         borderRadius: '12px',
                         padding: '24px',
                         boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
