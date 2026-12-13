@@ -49,12 +49,7 @@ const styles = `
     .accounts-modal .pick-card .text-muted, .accounts-modal .pick-card small { color:var(--text-muted, #98C7DF) !important; }
     .accounts-modal .clickable { cursor:pointer; }
     .accounts-modal .clickable:hover td { background:var(--bg-table-hover, #BCE0F2) !important; }
-    .accounts-modal .folder-arrow { display:inline-block; width:1.1em; font-size:.85rem; color:inherit; }
-    .accounts-modal .folder-btn { border:0; background:transparent; color:inherit; font-weight:700; font-size:1.2rem; padding:0; }
-    .accounts-modal tr.is-open > td { background:var(--bg-table-hover, #BCE0F2) !important; }
-    .accounts-modal tr.in-folder > td { background:#F7FCFE !important; }
-    .accounts-modal tr.in-folder > td:first-child { padding-left:34px; }
-    .accounts-modal tr.in-folder.is-last > td { border-bottom:2px solid #0E4766 !important; }
+    .accounts-modal .code-btn { border:0; background:transparent; color:inherit; font-weight:700; font-size:1.2rem; padding:0; }
     .accounts-modal .rec-btn { border:1px solid #0E4766; background:#fff; color:#0E4766; border-radius:6px; font-size:.78rem; font-weight:700; padding:1px 8px; white-space:nowrap; }
     .accounts-modal .rec-btn:hover { background:#0E4766; color:#fff; }
     .accounts-modal .rec-btn.is-delete { border-color:#B91C1C; color:#B91C1C; }
@@ -135,11 +130,7 @@ export default function AccountsModal({ isOpen, onClose }) {
     const [error, setError] = useState('');
 
     const [customers, setCustomers] = useState([]);
-    // Customers list: each customer is a folder; a click shows the customer's bills under the row
-    const [openCodes, setOpenCodes] = useState({}); // CODE => true while open
-    const [folderDetails, setFolderDetails] = useState({}); // CODE => { detail } or { error }
-    const [recordEdit, setRecordEdit] = useState(null); // record being changed in a folder: { code, key, ... }
-    const [savingRecord, setSavingRecord] = useState(false);
+    const [loanEdit, setLoanEdit] = useState(null); // loan being changed on the customer page: { key, loan_date, ref_no, worker_name, amount }
     const [customerDetail, setCustomerDetail] = useState(null);
     const [suppliers, setSuppliers] = useState([]);
     const [supplierDetail, setSupplierDetail] = useState(null);
@@ -149,7 +140,7 @@ export default function AccountsModal({ isOpen, onClose }) {
     const [customerTab, setCustomerTab] = useState('credit');
     const [settleForm, setSettleForm] = useState(null); // bill being settled: { key, billNo, date, balance }
     const [receiptForm, setReceiptForm] = useState(null); // received amount without a bill: { amount, received_date, note }
-    const [balanceEdit, setBalanceEdit] = useState(null); // { key, value }: balance of a part paid bill being changed
+    const [balanceEdit, setBalanceEdit] = useState(null); // { key, value }: balance of a bill being changed
     const [settleMsg, setSettleMsg] = useState({ type: '', text: '' });
     const [savingSettle, setSavingSettle] = useState(false);
     // Loan typed in by hand from the Customers list: { customer_code, ref_no, amount, loan_date }
@@ -176,7 +167,7 @@ export default function AccountsModal({ isOpen, onClose }) {
 
     useEffect(() => {
         if (isOpen) return;
-        setView('home'); setSearch(''); setError(''); setOpenCodes({}); setRecordEdit(null);
+        setView('home'); setSearch(''); setError(''); setLoanEdit(null);
         // The loan balance on the Billing screen may have changed here
         queryClient.invalidateQueries({ queryKey: ['customerBalance'] });
     }, [isOpen, queryClient]);
@@ -202,12 +193,11 @@ export default function AccountsModal({ isOpen, onClose }) {
         setError('');
         setSettleForm(null);
         setLoanMsg({ type: '', text: '', code: null, key: null });
-        setRecordEdit(null);
-        if (next === 'customers') {
-            setFolderDetails({});
-            setOpenCodes({});
-            load(readCustomers);
-        }
+        setLoanEdit(null);
+        setBalanceEdit(null);
+        setReceiptForm(null);
+        setSettleMsg({ type: '', text: '' });
+        if (next === 'customers') load(readCustomers);
         // Worker names offered in the loan rows
         if (next === 'customers' || next === 'customer') api.get('/accounts/workers').then(r => setWorkers(r.data.workers || [])).catch(() => {});
         if (next === 'suppliers') load(async () => setSuppliers((await api.get('/accounts/suppliers')).data.suppliers || []));
@@ -234,203 +224,30 @@ export default function AccountsModal({ isOpen, onClose }) {
         const inTab = customers.filter(c => (customerTab === 'received' ? !!c.received : !!c.credit));
         return q ? inTab.filter(c => String(c.customer_code ?? '').toUpperCase().includes(q) || String(c.full_name ?? '').toUpperCase().includes(q)) : inTab;
     }, [customers, search, customerTab]);
-    const readFolder = async (code) => {
-        try {
-            const { data } = await api.get(`/accounts/customers/${encodeURIComponent(code)}`);
-            setFolderDetails(d => ({ ...d, [code]: { detail: data } }));
-        } catch (err) {
-            setFolderDetails(d => ({ ...d, [code]: { error: apiError(err, tr('Could not load the bills.', 'බිල්පත් ලබා ගත නොහැක.')) } }));
-        }
-    };
-    const toggleFolder = (code) => {
-        const open = !openCodes[code];
-        setOpenCodes(o => ({ ...o, [code]: open }));
-        if (open) readFolder(code);
-        else if (recordEdit?.code === code) setRecordEdit(null);
-    };
-    const folderBills = useMemo(() => Object.fromEntries(
-        Object.entries(folderDetails).filter(([, f]) => f.detail).map(([code, f]) => [code, buildCustomerBills(f.detail)])
-    ), [folderDetails]);
-    const listMsg = (type, text) => setLoanMsg({ type, text, code: null, key: null });
-    const refreshFolder = (code) => Promise.all([readFolder(code), readCustomers()]);
-
-    const startRecordEdit = (code, b) => {
-        setLoanMsg({ type: '', text: '', code: null, key: null });
-        setRecordEdit(b.loan
-            ? { code, key: b.key, loan_date: String(b.date).slice(0, 10), ref_no: b.loan.ref_no || '', worker_name: b.loan.worker_name || '', amount: String(b.loan.amount) }
-            : { code, key: b.key, balance: String(Math.round(b.balance * 100) / 100) });
-    };
-    const changeRecord = (field) => (e) => { const { value } = e.target; setRecordEdit(r => ({ ...r, [field]: value })); };
-    // Change only the balance of a bill (its sales records stay as they are)
-    const postBalance = (code, b, wanted, note = null) => api.post(`/accounts/customers/${encodeURIComponent(code)}/settlements`, {
-        bill_key: b.settleKey, bill_no: b.billNo, bill_date: String(b.date || '').slice(0, 10) || null, note,
-        amount: 0, adjustment: Math.round((b.balance - wanted) * 100) / 100, received_date: new Date().toLocaleDateString('en-CA'), closes_bill: wanted < 0.01,
-    });
-    // Run one change of a record, then show the new figures
-    const changeRecordOnServer = async (code, request, done, failed) => {
-        setSavingRecord(true);
-        try {
-            await request();
-            setRecordEdit(null);
-            listMsg('ok', done);
-            await refreshFolder(code);
-        } catch (err) {
-            listMsg('error', apiError(err, failed));
-        } finally {
-            setSavingRecord(false);
-        }
-    };
-    const saveRecord = (b) => {
-        if (!recordEdit || savingRecord) return;
-        const { code } = recordEdit;
-        const failed = tr('Could not save the change.', 'වෙනස සුරැකිය නොහැක.');
-        if (b.loan) {
-            const amount = Number(recordEdit.amount);
-            if (!Number.isFinite(amount) || amount <= 0) { listMsg('error', tr('Enter the loan amount.', 'ණය මුදල ඇතුළත් කරන්න.')); return; }
-            changeRecordOnServer(code, () => api.put(`/accounts/customer-loans/${b.loan.id}`, {
-                loan_date: recordEdit.loan_date || String(b.date).slice(0, 10), ref_no: recordEdit.ref_no.trim() || null,
-                worker_name: recordEdit.worker_name.trim() || null, amount,
-            }), tr(`Loan of ${code} changed.`, `${code} හි ණය වෙනස් කරන ලදී.`), failed);
-            return;
-        }
-        const wanted = recordEdit.balance === '' ? NaN : Number(recordEdit.balance);
-        if (!Number.isFinite(wanted) || wanted < 0) { listMsg('error', tr('Enter the balance left (0 or more).', 'ඉතිරි ශේෂය ඇතුළත් කරන්න (0 හෝ වැඩි).')); return; }
-        if (Math.abs(b.balance - wanted) < 0.005) { setRecordEdit(null); return; }
-        changeRecordOnServer(code, () => postBalance(code, b, wanted),
-            tr(`Balance of bill ${b.billNo} changed to Rs. ${money(wanted)}.`, `බිල් ${b.billNo} හි ශේෂය රු. ${money(wanted)} ලෙස වෙනස් කරන ලදී.`), failed);
-    };
-    const deleteRecord = (code, b) => {
-        if (savingRecord) return;
-        const failed = tr('Could not delete the record.', 'වාර්තාව මැකිය නොහැක.');
-        if (b.loan) {
-            if (!window.confirm(tr(`Delete the loan of Rs. ${money(b.total)} and its payments?`, `රු. ${money(b.total)} ණය සහ එහි ගෙවීම් මකන්නද?`))) return;
-            changeRecordOnServer(code, () => api.delete(`/accounts/customer-loans/${b.loan.id}`), tr('Loan deleted.', 'ණය මකන ලදී.'), failed);
-            return;
-        }
-        // A sales bill: only its balance is taken off. The sales records also belong to the supplier bills and reports.
-        if (!window.confirm(tr(`Remove bill ${b.billNo} (Rs. ${money(b.balance)}) from the credit of ${code}? The sales records stay in the reports and supplier bills.`,
-            `${code} හි ණයෙන් බිල් ${b.billNo} (රු. ${money(b.balance)}) ඉවත් කරන්නද? විකුණුම් වාර්තා, වාර්තා සහ සැපයුම්කරු බිල්පත්වල පවතී.`))) return;
-        changeRecordOnServer(code, () => postBalance(code, b, 0, 'Removed from credit'),
-            tr(`Bill ${b.billNo} removed from the credit of ${code}.`, `${code} හි ණයෙන් බිල් ${b.billNo} ඉවත් කරන ලදී.`), failed);
-    };
-    const recordKeyDown = (b) => (e) => {
-        if (e.key !== 'Enter' && e.key !== 'Escape') return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.key === 'Enter') saveRecord(b);
-        else setRecordEdit(null);
-    };
-
-    // One bill or loan inside an open customer folder
-    const recordRow = (c, b, isLast) => {
-        const code = c.customer_code;
-        const edit = recordEdit && recordEdit.code === code && recordEdit.key === b.key ? recordEdit : null;
-        const input = (field, props) => (
-            <input className="form-control form-control-sm" value={edit[field]} disabled={savingRecord} onChange={changeRecord(field)} onKeyDown={recordKeyDown(b)} {...props} />
-        );
-        return (
-            <tr key={`${code}-${b.key}`} className={`in-folder ${isLast ? 'is-last' : ''}`}>
-                <td>
-                    {edit && b.loan ? (
-                        <div className="d-flex gap-1">
-                            {input('ref_no', { placeholder: tr('Ref / bill no', 'යොමු / බිල් අංකය'), 'aria-label': tr('Ref / bill no', 'යොමු / බිල් අංකය') })}
-                            {input('worker_name', { placeholder: tr('Worker name', 'සේවකයාගේ නම'), 'aria-label': tr('Worker name', 'සේවකයාගේ නම'), list: 'accounts-worker-names' })}
-                        </div>
-                    ) : (
-                        <>
-                            {b.lines.length > 0 ? (
-                                <button type="button" className="btn btn-link p-0 fw-semibold align-baseline" onClick={() => openBill(b, code)} title={tr('Open this bill', 'මෙම බිල විවෘත කරන්න')}>
-                                    {b.billNo ? `${tr('Bill', 'බිල')} ${b.billNo}` : tr('Not printed yet', 'තවම මුද්‍රණය කර නැත')}
-                                </button>
-                            ) : <span className="fw-semibold">{b.billNo}</span>}
-                            {b.loan && <span className="badge bg-warning text-dark ms-2">{tr('Loan entry', 'ණය ඇතුළත් කිරීම')}</span>}
-                            {b.loan?.worker_name && <span className="ms-2 fw-semibold">{b.loan.worker_name}</span>}
-                        </>
-                    )}
-                </td>
-                <td className="text-end small">{b.received > 0 && !b.fullyReceived ? `${tr('Received', 'ලැබුණු')} ${money(b.received)}` : ''}</td>
-                <td className="text-end">{edit && b.loan
-                    ? input('amount', { type: 'number', step: 'any', min: '0', autoFocus: true, className: 'form-control form-control-sm text-end', 'aria-label': tr('Amount', 'මුදල') })
-                    : money(b.total)}</td>
-                {customerTab === 'credit' && (
-                    <td className="text-end fw-bold text-danger">{edit && !b.loan
-                        ? input('balance', { type: 'number', step: 'any', min: '0', autoFocus: true, className: 'form-control form-control-sm text-end', 'aria-label': tr('Balance', 'ශේෂය') })
-                        : money(b.balance)}</td>
-                )}
-                <td>
-                    <div className="d-flex align-items-center gap-1">
-                        {edit && b.loan
-                            ? input('loan_date', { type: 'date', 'aria-label': tr('Date', 'දිනය') })
-                            : <span className="text-nowrap me-auto">{b.date ? String(b.date).slice(0, 10) : '—'}</span>}
-                        {edit ? (
-                            <>
-                                <button type="button" className="btn btn-sm btn-success fw-bold py-0" disabled={savingRecord} onClick={() => saveRecord(b)}>{savingRecord ? '...' : tr('Save', 'සුරකින්න')}</button>
-                                <button type="button" className="rec-btn" disabled={savingRecord} aria-label={tr('Cancel', 'අවලංගු')} onClick={() => setRecordEdit(null)}>✕</button>
-                            </>
-                        ) : b.settleKey && (
-                            <>
-                                {!b.fullyReceived && <button type="button" className="rec-btn is-settle" onClick={() => { setPendingSettleKey(b.settleKey); go('customer', code); }}>{tr('Settle', 'පියවන්න')}</button>}
-                                {(b.loan || !b.fullyReceived) && (
-                                    <>
-                                        <button type="button" className="rec-btn" disabled={savingRecord} onClick={() => startRecordEdit(code, b)}>{tr('Edit', 'සංස්කරණය')}</button>
-                                        <button type="button" className="rec-btn is-delete" disabled={savingRecord} onClick={() => deleteRecord(code, b)}>{tr('Delete', 'මකන්න')}</button>
-                                    </>
-                                )}
-                            </>
-                        )}
-                    </div>
-                </td>
-            </tr>
-        );
-    };
-    // One customer (all months together) and, while open, the customer's bills under it
+    // One customer (all months together); a click anywhere on the row opens the customer's page
     const customerRow = (c) => {
         const code = c.customer_code;
         const received = customerTab === 'received';
         const part = received ? c.received : c.credit;
         const alsoOther = received ? !!c.credit : !!c.received;
-        const open = !!openCodes[code];
-        const folder = folderDetails[code];
-        const bills = (folderBills[code] || []).filter(b => b.fullyReceived === received);
-        const unused = num(folder?.detail?.available_credit);
-        const columns = received ? 4 : 5;
         return (
-            <React.Fragment key={code}>
-                <tr className={`clickable ${open ? 'is-open' : ''}`} onClick={() => toggleFolder(code)}>
-                    <td className="fw-bold text-primary">
-                        <button type="button" className="folder-btn" aria-expanded={open} title={open ? tr('Hide the bills', 'බිල්පත් සඟවන්න') : tr('Show the bills', 'බිල්පත් පෙන්වන්න')}>
-                            <span className="folder-arrow">{open ? '▾' : '▸'}</span>{code}
-                        </button>
-                        {alsoOther && (
-                            <span className={`badge ms-2 ${received ? 'bg-danger' : 'bg-success'}`} style={{ fontSize: '0.65rem' }}>
-                                {received ? tr('also has credit', 'ණයද ඇත') : tr('some bills settled', 'බිල්පත් කිහිපයක් පියවා ඇත')}
-                            </span>
-                        )}
-                    </td>
-                    <td className="text-end">{part.bills}{!received && c.unprinted_records > 0 && <span className="badge bg-warning text-dark ms-1">{tr('+ unprinted', '+ මුද්‍රණය නොකළ')}</span>}</td>
-                    <td className="text-end">{money(part.total)}</td>
-                    {!received && <td className={`text-end fw-bold ${num(part.balance) > 0.009 ? 'text-danger' : 'text-success'}`}>{money(part.balance)}</td>}
-                    <td>
-                        <div className="d-flex align-items-center gap-1">
-                            <span className="me-auto">{received
-                                ? (part.last_received || part.last_date || '—')
-                                : (c.in_today ? <span className="badge bg-success">{tr('Today', 'අද')}</span> : (part.last_date || '—'))}</span>
-                            <button type="button" className="rec-btn" title={tr('Full page of this customer: payments, print, PDF', 'මෙම පාරිභෝගිකයාගේ සම්පූර්ණ පිටුව: ගෙවීම්, මුද්‍රණය, PDF')}
-                                onClick={(e) => { e.stopPropagation(); go('customer', code); }}>{tr('Open', 'විවෘත')}</button>
-                        </div>
-                    </td>
-                </tr>
-                {open && !folder && <tr className="in-folder is-last"><td colSpan={columns}>{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
-                {open && folder?.error && <tr className="in-folder is-last"><td colSpan={columns} className="text-danger">{folder.error}</td></tr>}
-                {open && bills.map((b, i) => recordRow(c, b, i === bills.length - 1 && (received || unused <= 0)))}
-                {open && !received && unused > 0 && (
-                    <tr className="in-folder is-last">
-                        <td colSpan={3}>{tr('Received amount (not used yet)', 'ලැබුණු මුදල (තවම භාවිත නොකළ)')}</td>
-                        <td className="text-end fw-bold text-success">-{money(unused)}</td>
-                        <td></td>
-                    </tr>
-                )}
-            </React.Fragment>
+            <tr key={code} className="clickable" onClick={() => go('customer', code)}>
+                <td className="fw-bold text-primary">
+                    {/* a real button, so the row also opens with the keyboard */}
+                    <button type="button" className="code-btn" title={tr('Open this customer', 'මෙම පාරිභෝගිකයා විවෘත කරන්න')}>{code}</button>
+                    {alsoOther && (
+                        <span className={`badge ms-2 ${received ? 'bg-danger' : 'bg-success'}`} style={{ fontSize: '0.65rem' }}>
+                            {received ? tr('also has credit', 'ණයද ඇත') : tr('some bills settled', 'බිල්පත් කිහිපයක් පියවා ඇත')}
+                        </span>
+                    )}
+                </td>
+                <td className="text-end">{part.bills}{!received && c.unprinted_records > 0 && <span className="badge bg-warning text-dark ms-1">{tr('+ unprinted', '+ මුද්‍රණය නොකළ')}</span>}</td>
+                <td className="text-end">{money(part.total)}</td>
+                {!received && <td className={`text-end fw-bold ${num(part.balance) > 0.009 ? 'text-danger' : 'text-success'}`}>{money(part.balance)}</td>}
+                <td>{received
+                    ? (part.last_received || part.last_date || '—')
+                    : (c.in_today ? <span className="badge bg-success">{tr('Today', 'අද')}</span> : (part.last_date || '—'))}</td>
+            </tr>
         );
     };
     const creditCount = useMemo(() => customers.filter(c => c.credit).length, [customers]);
@@ -440,7 +257,8 @@ export default function AccountsModal({ isOpen, onClose }) {
 
     // Clicking a bill number shows the bill as it prints (same lines, same A4 / thermal choice)
     const [billView, setBillView] = useState(null); // { html, title, wide }
-    const openBill = (b, code = selectedCode) => {
+    const openBill = (b) => {
+        const code = selectedCode;
         const printMode = localStorage.getItem('printModeV2') || 'a4';
         const args = {
             salesData: combineCustomerBillLines(b.lines),
@@ -560,7 +378,7 @@ export default function AccountsModal({ isOpen, onClose }) {
             });
             setLoanForm(emptyLoan());
             setLoanMsg({ type: 'ok', text: tr(`Loan Rs. ${money(amount)} added for ${code}.`, `${code} සඳහා රු. ${money(amount)} ණය එක් කරන ලදී.`), code, key: `loan|${res.data.id}` });
-            await (openCodes[code] ? refreshFolder(code) : readCustomers());
+            await readCustomers();
         } catch (err) {
             setLoanMsg({ type: 'error', text: apiError(err, tr('Could not save the loan.', 'ණය සුරැකීමට නොහැකි විය.')) });
         } finally {
@@ -637,7 +455,70 @@ export default function AccountsModal({ isOpen, onClose }) {
         }
     };
 
-    // Change the balance of a part paid bill by hand (no money received)
+    // Edit on the customer page: a loan's own details, or the balance of a bill
+    const startEdit = (b) => {
+        setSettleMsg({ type: '', text: '' });
+        setSettleForm(null);
+        setBalanceEdit(b.loan ? null : { key: b.settleKey, value: String(Math.round(b.balance * 100) / 100) });
+        setLoanEdit(b.loan ? {
+            key: b.key, loan_date: String(b.date).slice(0, 10), ref_no: b.loan.ref_no || '',
+            worker_name: b.loan.worker_name || '', amount: String(b.loan.amount),
+        } : null);
+    };
+    const saveLoanEdit = async (b) => {
+        if (!loanEdit || savingSettle) return;
+        const amount = Number(loanEdit.amount);
+        if (!Number.isFinite(amount) || amount <= 0) { setSettleMsg({ type: 'error', text: tr('Enter the loan amount.', 'ණය මුදල ඇතුළත් කරන්න.') }); return; }
+        setSavingSettle(true);
+        try {
+            await api.put(`/accounts/customer-loans/${b.loan.id}`, {
+                loan_date: loanEdit.loan_date || String(b.date).slice(0, 10), ref_no: loanEdit.ref_no.trim() || null,
+                worker_name: loanEdit.worker_name.trim() || null, amount,
+            });
+            setLoanEdit(null);
+            setSettleMsg({ type: 'ok', text: tr('Loan changed.', 'ණය වෙනස් කරන ලදී.') });
+            reloadCustomer();
+        } catch (err) {
+            setSettleMsg({ type: 'error', text: apiError(err, tr('Could not save the change.', 'වෙනස සුරැකිය නොහැක.')) });
+        } finally {
+            setSavingSettle(false);
+        }
+    };
+    const loanInput = (b, field, props) => (
+        <input className="form-control form-control-sm" value={loanEdit[field]} disabled={savingSettle} {...props}
+            onChange={e => { const { value } = e.target; setLoanEdit(l => ({ ...l, [field]: value })); }}
+            onKeyDown={e => {
+                if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.key === 'Enter') saveLoanEdit(b);
+                else setLoanEdit(null);
+            }} />
+    );
+    // Delete a sales bill from the credit: only its balance is taken off. The sales records
+    // also belong to the supplier bills and reports, so they stay.
+    const removeBill = async (b) => {
+        if (savingSettle) return;
+        if (!window.confirm(tr(`Remove bill ${b.billNo} (Rs. ${money(b.balance)}) from the credit of ${selectedCode}? The sales records stay in the reports and supplier bills.`,
+            `${selectedCode} හි ණයෙන් බිල් ${b.billNo} (රු. ${money(b.balance)}) ඉවත් කරන්නද? විකුණුම් වාර්තා, වාර්තා සහ සැපයුම්කරු බිල්පත්වල පවතී.`))) return;
+        setSavingSettle(true);
+        try {
+            await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
+                bill_key: b.settleKey, bill_no: b.billNo, bill_date: String(b.date || '').slice(0, 10) || null, note: 'Removed from credit',
+                amount: 0, adjustment: Math.round(b.balance * 100) / 100, received_date: new Date().toLocaleDateString('en-CA'), closes_bill: true,
+            });
+            setSettleForm(null);
+            setBalanceEdit(null);
+            setSettleMsg({ type: 'ok', text: tr(`Bill ${b.billNo} removed from the credit of ${selectedCode}.`, `${selectedCode} හි ණයෙන් බිල් ${b.billNo} ඉවත් කරන ලදී.`) });
+            reloadCustomer();
+        } catch (err) {
+            setSettleMsg({ type: 'error', text: apiError(err, tr('Could not delete the record.', 'වාර්තාව මැකිය නොහැක.')) });
+        } finally {
+            setSavingSettle(false);
+        }
+    };
+
+    // Change the balance of a bill by hand (no money received)
     const saveBalance = async (b) => {
         if (!balanceEdit || savingSettle) return;
         const wanted = balanceEdit.value === '' ? NaN : Number(balanceEdit.value);
@@ -1013,11 +894,13 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                 </tr>
                                             )}
                                             {shownCustomerBills.length === 0 && <tr><td colSpan={7} className="text-center text-muted py-3">{customerTab === 'received' ? tr('No settled bills.', 'පියවූ බිල්පත් නැත.') : tr('No open bills.', 'ණය බිල්පත් නැත.')}</td></tr>}
-                                            {shownCustomerBills.map(b => (
+                                            {shownCustomerBills.map(b => {
+                                                const editing = loanEdit?.key === b.key; // this loan's details are being changed
+                                                return (
                                                 <React.Fragment key={b.key}>
                                                     <tr style={b.fullyReceived ? { background: '#f0fdf4' } : undefined}>
-                                                        <td className="text-nowrap">{b.date ? String(b.date).slice(0, 10) : '—'}</td>
-                                                        <td>
+                                                        <td className="text-nowrap">{editing ? loanInput(b, 'loan_date', { type: 'date', 'aria-label': tr('Date', 'දිනය') }) : b.date ? String(b.date).slice(0, 10) : '—'}</td>
+                                                        <td>{editing ? loanInput(b, 'ref_no', { placeholder: tr('Ref / bill no', 'යොමු / බිල් අංකය'), 'aria-label': tr('Ref / bill no', 'යොමු / බිල් අංකය') }) : (<>
                                                             {b.lines.length > 0 ? (
                                                                 <button type="button" className="btn btn-link p-0 fw-semibold align-baseline" onClick={() => openBill(b)}
                                                                     title={tr('Open this bill', 'මෙම බිල විවෘත කරන්න')}>
@@ -1028,9 +911,9 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                             {b.loan && <span className="badge bg-warning text-dark ms-2">{tr('Loan entry', 'ණය ඇතුළත් කිරීම')}</span>}
                                                             {b.loan?.worker_name && <span className="ms-2 fw-semibold">{b.loan.worker_name}</span>}
                                                             {b.pageBill && <span className="badge bg-info text-dark ms-2">{tr('Customer bill', 'පාරිභෝගික බිල')}{b.prepaid > 0 ? ` · ${tr('paid with bill', 'බිල සමඟ ගෙවූ')} ${money(b.prepaid)}` : ''}</span>}
-                                                        </td>
-                                                        <td className="text-end fw-semibold">{money(b.total)}</td>
-                                                        <td className="text-end text-success">{b.received ? money(b.received) : '—'}</td>
+                                                        </>)}</td>
+                                                        <td className="text-end fw-semibold">{editing ? loanInput(b, 'amount', { type: 'number', step: 'any', min: '0', autoFocus: true, className: 'form-control form-control-sm text-end', 'aria-label': tr('Amount', 'මුදල') }) : money(b.total)}</td>
+                                                        <td className="text-end text-success">{editing ? loanInput(b, 'worker_name', { list: 'accounts-worker-names', placeholder: tr('Worker name', 'සේවකයාගේ නම'), 'aria-label': tr('Worker name', 'සේවකයාගේ නම') }) : b.received ? money(b.received) : '—'}</td>
                                                         <td className={`text-end fw-bold ${b.balance > 0.009 ? 'text-danger' : 'text-success'}`}>
                                                             {balanceEdit && balanceEdit.key === b.settleKey ? (
                                                                 <span className="d-inline-flex gap-1 align-items-center">
@@ -1044,16 +927,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                                     <button type="button" className="btn btn-sm btn-success py-0 fw-bold" disabled={savingSettle} onClick={() => saveBalance(b)}>{tr('Save', 'සුරකින්න')}</button>
                                                                     <button type="button" className="btn btn-sm btn-secondary py-0" disabled={savingSettle} onClick={() => setBalanceEdit(null)}>✕</button>
                                                                 </span>
-                                                            ) : (
-                                                                <>
-                                                                    {money(b.balance)}
-                                                                    {b.settleKey && !b.fullyReceived && b.settlements.length > 0 && (
-                                                                        <button type="button" className="btn btn-sm btn-link p-0 ms-2" title={tr('Change the balance', 'ශේෂය වෙනස් කරන්න')}
-                                                                            aria-label={tr('Change the balance', 'ශේෂය වෙනස් කරන්න')}
-                                                                            onClick={() => setBalanceEdit({ key: b.settleKey, value: String(Math.round(b.balance * 100) / 100) })}>✎</button>
-                                                                    )}
-                                                                </>
-                                                            )}
+                                                            ) : money(b.balance)}
                                                         </td>
                                                         <td>
                                                             {b.fullyReceived
@@ -1062,15 +936,25 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                                     ? <span className="badge bg-warning text-dark">{tr('Part paid', 'කොටසක් ගෙවූ')}</span>
                                                                     : <span className="badge bg-danger">{tr('Credit', 'ණය')}</span>}
                                                         </td>
-                                                        <td className="text-end">
-                                                            {b.settleKey && !b.fullyReceived && (
-                                                                <button type="button" className="btn btn-sm btn-success py-0" onClick={() => openSettle(b)}>
-                                                                    {tr('Settle', 'පියවන්න')}
-                                                                </button>
-                                                            )}
-                                                            {b.loan && (
-                                                                <button type="button" className="btn btn-sm btn-link text-danger p-0 ms-2" title={tr('Delete this loan', 'මෙම ණය මකන්න')} onClick={() => deleteLoan(b.loan)}>✕</button>
-                                                            )}
+                                                        <td>
+                                                            <div className="d-flex justify-content-end gap-1">
+                                                                {editing ? (
+                                                                    <>
+                                                                        <button type="button" className="btn btn-sm btn-success fw-bold py-0" disabled={savingSettle} onClick={() => saveLoanEdit(b)}>{savingSettle ? '...' : tr('Save', 'සුරකින්න')}</button>
+                                                                        <button type="button" className="rec-btn" disabled={savingSettle} aria-label={tr('Cancel', 'අවලංගු')} onClick={() => setLoanEdit(null)}>✕</button>
+                                                                    </>
+                                                                ) : b.settleKey && (
+                                                                    <>
+                                                                        {!b.fullyReceived && <button type="button" className="btn btn-sm btn-success py-0" onClick={() => openSettle(b)}>{tr('Settle', 'පියවන්න')}</button>}
+                                                                        {(b.loan || !b.fullyReceived) && (
+                                                                            <>
+                                                                                <button type="button" className="rec-btn" disabled={savingSettle} onClick={() => startEdit(b)}>{tr('Edit', 'සංස්කරණය')}</button>
+                                                                                <button type="button" className="rec-btn is-delete" disabled={savingSettle} onClick={() => (b.loan ? deleteLoan(b.loan) : removeBill(b))}>{tr('Delete', 'මකන්න')}</button>
+                                                                            </>
+                                                                        )}
+                                                                    </>
+                                                                )}
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                     {settleForm?.key === b.settleKey && b.settleKey && (
@@ -1098,7 +982,8 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                         </tr>
                                                     ))}
                                                 </React.Fragment>
-                                            ))}
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>
