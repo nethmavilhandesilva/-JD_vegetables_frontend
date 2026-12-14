@@ -3,7 +3,8 @@ import api from '../../api';
 import { tr } from '../../i18n/language';
 
 // Loans typed in by hand, with the money received for them and a Settle button.
-//  - type 'customer': Master Files > Old Customer Loans (same loans as Accounts > Customers)
+//  - type 'customer': Master Files > Old Customer Loans: only the loans added on this page. Loans added
+//    in Accounts > Customers are left out; loans saved before that was recorded wait in 'Older loans'
 //  - type 'supplier': Accounts > Suppliers > Supplier Loans (also has a bill no)
 
 const money = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -44,7 +45,7 @@ export default function ManualLoansPage({ type }) {
     const [saving, setSaving] = useState(false);
     const [msg, setMsg] = useState(null); // { ok, text }
     const [form, setForm] = useState(emptyForm);
-    const [tab, setTab] = useState('open'); // open | settled
+    const [tab, setTab] = useState('open'); // open | settled | older
     const [search, setSearch] = useState('');
     const [settle, setSettle] = useState(null); // { id, balance, amount, date, note, ask }
 
@@ -90,7 +91,7 @@ export default function ManualLoansPage({ type }) {
         }
         const payload = { loan_date: form.date, amount: Number(form.amount), received_amount: Number(form.received || 0) };
         if (isSupplier) Object.assign(payload, { supplier_code: code, bill_no: form.bill_no.trim() || null });
-        else payload.customer_code = code;
+        else Object.assign(payload, { customer_code: code, source: 'page' });
         const saved = await run(() => api.post(base, payload), tr(`Loan added for ${code}.`, `${code} සඳහා ණය එක් කරන ලදී.`));
         if (saved) setForm((f) => ({ ...emptyForm(), date: f.date })); // same date for the next old loan
     };
@@ -132,12 +133,20 @@ export default function ManualLoansPage({ type }) {
         if (await run(() => api.delete(`${paymentBase}/${p.id}`), tr('Payment removed.', 'ගෙවීම ඉවත් කරන ලදී.'))) setSettle(null);
     };
 
-    const openCount = loans.filter((l) => !l.settled).length;
+    const mine = useMemo(() => (isSupplier ? loans : loans.filter((l) => l.source === 'page')), [loans, isSupplier]);
+    const older = useMemo(() => (isSupplier ? [] : loans.filter((l) => !l.source)), [loans, isSupplier]);
+    const view = tab === 'older' && older.length === 0 ? 'open' : tab; // all sorted: back to the loans
+    const openCount = mine.filter((l) => !l.settled).length;
+    const setSource = (list, source, okText) => run(() => api.put(`${base}/source`, { ids: list.map((l) => l.id), source }), okText);
+    const hideOlder = () => {
+        if (!window.confirm(tr(`Hide these ${older.length} older loans from this page? They stay in Accounts > Customers.`, `මෙම පැරණි ණය ${older.length} මෙම පිටුවෙන් සඟවන්නද? ඒවා ගිණුම් > පාරිභෝගිකයන් හි පවතී.`))) return;
+        setSource(older, 'accounts', tr('Hidden from this page. They are still in Accounts > Customers.', 'මෙම පිටුවෙන් සඟවන ලදී. ඒවා ගිණුම් > පාරිභෝගිකයන් හි ඇත.'));
+    };
     const shown = useMemo(() => {
         const q = search.trim().toUpperCase();
-        return loans.filter((l) => (tab === 'settled') === l.settled
-            && (!q || [l.code, l.name, l.bill_no].some((v) => String(v ?? '').toUpperCase().includes(q))));
-    }, [loans, tab, search]);
+        return (view === 'older' ? older : mine.filter((l) => (view === 'settled') === l.settled))
+            .filter((l) => !q || [l.code, l.name, l.bill_no].some((v) => String(v ?? '').toUpperCase().includes(q)));
+    }, [mine, older, view, search]);
     const total = (key) => shown.reduce((s, l) => s + l[key], 0);
     const columns = isSupplier ? 8 : 7;
     const field = (key) => ({ value: form[key], onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })) });
@@ -183,15 +192,30 @@ export default function ManualLoansPage({ type }) {
 
             <div className="ml-card">
                 <div className="d-flex flex-wrap gap-2 mb-3">
-                    <button type="button" className={`btn fw-bold ${tab === 'open' ? 'btn-danger' : 'btn-outline-danger'}`} onClick={() => { setTab('open'); setSettle(null); }}>
+                    <button type="button" className={`btn fw-bold ${view === 'open' ? 'btn-danger' : 'btn-outline-danger'}`} onClick={() => { setTab('open'); setSettle(null); }}>
                         {tr('To settle', 'පියවීමට ඇති')} ({openCount})
                     </button>
-                    <button type="button" className={`btn fw-bold ${tab === 'settled' ? 'btn-success' : 'btn-outline-success'}`} onClick={() => { setTab('settled'); setSettle(null); }}>
-                        {tr('Settled', 'පියවූ')} ({loans.length - openCount})
+                    <button type="button" className={`btn fw-bold ${view === 'settled' ? 'btn-success' : 'btn-outline-success'}`} onClick={() => { setTab('settled'); setSettle(null); }}>
+                        {tr('Settled', 'පියවූ')} ({mine.length - openCount})
                     </button>
+                    {older.length > 0 && (
+                        <button type="button" className={`btn fw-bold ${view === 'older' ? 'btn-secondary' : 'btn-outline-secondary'}`} onClick={() => { setTab('older'); setSettle(null); }}>
+                            {tr('Older loans', 'පැරණි ණය')} ({older.length})
+                        </button>
+                    )}
                     <input type="search" name="loan-search" autoComplete="off" className="form-control ms-md-auto" style={{ maxWidth: 320 }} value={search} onChange={(e) => setSearch(e.target.value)}
                         aria-label={tr('Search', 'සොයන්න')} placeholder={tr('Search code, name or bill no...', 'කේතය, නම හෝ බිල් අංකය සොයන්න...')} />
                 </div>
+
+                {view === 'older' && (
+                    <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+                        <div style={{ flex: '1 1 300px' }}>
+                            {tr('It was not recorded where these loans were added. Press "Added here" on the ones you added on this page, then hide the rest.',
+                                'මෙම ණය එක් කළේ කොහේදැයි සටහන් වී නැත. මෙම පිටුවෙන් එක් කළ ඒවාට "මෙහි එක් කළ" ඔබා, ඉතිරිය සඟවන්න.')}
+                        </div>
+                        <button type="button" className="btn btn-sm btn-warning fw-bold" disabled={saving} onClick={hideOlder}>{tr('Hide the rest', 'ඉතිරිය සඟවන්න')} ({older.length})</button>
+                    </div>
+                )}
 
                 <div className="table-responsive">
                     <table className="table table-sm table-bordered align-middle mb-0">
@@ -228,14 +252,22 @@ export default function ManualLoansPage({ type }) {
                                                     : <span className="badge bg-danger">{tr('Not paid', 'ගෙවා නැත')}</span>}
                                         </td>
                                         <td className="text-end text-nowrap">
-                                            {!l.settled && (
+                                            {view === 'older' && (
+                                                <button type="button" className="btn btn-sm btn-success fw-bold" disabled={saving}
+                                                    onClick={() => setSource([l], 'page', tr(`Loan of ${l.code} moved to this page.`, `${l.code} ගේ ණය මෙම පිටුවට ගෙන එන ලදී.`))}>
+                                                    {tr('Added here', 'මෙහි එක් කළ')}
+                                                </button>
+                                            )}
+                                            {view !== 'older' && !l.settled && (
                                                 <button type="button" className="btn btn-sm btn-success fw-bold" disabled={saving} onClick={() => openSettle(l)}>
                                                     {tr('Settle', 'පියවන්න')}
                                                 </button>
                                             )}
-                                            <button type="button" className="btn btn-sm btn-outline-danger ms-2" disabled={saving} onClick={() => deleteLoan(l)}>
-                                                {tr('Delete', 'මකන්න')}
-                                            </button>
+                                            {view !== 'older' && (
+                                                <button type="button" className="btn btn-sm btn-outline-danger ms-2" disabled={saving} onClick={() => deleteLoan(l)}>
+                                                    {tr('Delete', 'මකන්න')}
+                                                </button>
+                                            )}
                                         </td>
                                     </tr>
 

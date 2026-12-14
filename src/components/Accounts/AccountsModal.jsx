@@ -374,7 +374,7 @@ export default function AccountsModal({ isOpen, onClose }) {
         try {
             const res = await api.post('/accounts/customer-loans', {
                 customer_code: code, amount, loan_date: loanForm.loan_date || today(), ref_no: loanForm.ref_no.trim() || null,
-                worker_name: loanForm.worker_name.trim() || null,
+                worker_name: loanForm.worker_name.trim() || null, source: 'accounts',
             });
             setLoanForm(emptyLoan());
             setLoanMsg({ type: 'ok', text: tr(`Loan Rs. ${money(amount)} added for ${code}.`, `${code} සඳහා රු. ${money(amount)} ණය එක් කරන ලදී.`), code, key: `loan|${res.data.id}` });
@@ -396,7 +396,7 @@ export default function AccountsModal({ isOpen, onClose }) {
         try {
             await api.post('/accounts/customer-loans', {
                 customer_code: code, amount, loan_date: custLoan.loan_date || today(), ref_no: custLoan.ref_no.trim() || null,
-                worker_name: custLoan.worker_name.trim() || null,
+                worker_name: custLoan.worker_name.trim() || null, source: 'accounts',
             });
             setCustLoan(emptyLoan());
             setSettleMsg({ type: 'ok', text: tr(`Loan Rs. ${money(amount)} added for ${code}.`, `${code} සඳහා රු. ${money(amount)} ණය එක් කරන ලදී.`) });
