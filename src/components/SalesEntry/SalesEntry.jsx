@@ -211,10 +211,15 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                 billNo: sale.bill_no,
                 displayText: sale.customer_code,
                 total: 0,
+                bagCost: 0,
                 latest: null
             };
             const g = groups[groupKey];
-            g.total += parseFloat(sale.total) || 0;   // shown on the card
+            // Shown on the card: the same amount as the printed bill (items + bag price + bag cost)
+            const bagCost = billKuliya(sale); // 0 for BOX items
+            g.bagCost += bagCost;
+            g.total += (parseFloat(sale.weight) || 0) * (parseFloat(sale.price_per_kg) || 0)
+                + (parseFloat(sale.packs) || 0) * (parseFloat(sale.CustomerPackCost) || 0) + bagCost;
             const t = sale.updated_at || sale.created_at;
             if (t && (!g.latest || t > g.latest)) g.latest = t;
         });
@@ -325,6 +330,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                         {/* Printed: customer-bill no; unprinted: customer code only */}
                                         <span className="se-side-code">{buttonText}</span>
                                         <span className="se-side-amt jd-mono">Rs. {formatDecimal(item.total)}</span>
+                                        {item.bagCost > 0 && <span className="se-side-bag">{tr('Bag Cost', 'මලු වියදම')}: {formatDecimal(item.bagCost)}</span>}
                                     </button>
                                 </li>
                             );
