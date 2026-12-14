@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 import SettleForm from './SettleForm';
+import { downloadSupplierBillsPdf } from '../../utils/supplierBillPdf';
 
 // Accounts > Suppliers > one supplier: the bills still to pay and the settled ones, settled one by
 // one or all together (same method as the customer bills).
@@ -38,6 +39,25 @@ export default function SupplierBillsPage({ code, detail, tab, setTab, settleAll
     const [msg, setMsg] = useState(null); // { ok, text }
     const [busy, setBusy] = useState(false);
     const error = (text) => setMsg({ ok: false, text });
+    const [pdf, setPdf] = useState(null); // PDF being made: { key: bill no | 'unprinted' | TOTAL, done, all }
+
+    const downloadPdf = async (list, key) => {
+        if (pdf || !list.length) return;
+        setMsg(null);
+        setPdf({ key, done: 0, all: list.length });
+        const name = key === TOTAL ? `Supplier_${code}_${tab === 'received' ? 'settled' : 'to_pay'}_${today()}`
+            : `Supplier_${code}_${list[0].bill_no ? `Bill_${list[0].bill_no}` : `not_printed_${today()}`}`;
+        try {
+            await downloadSupplierBillsPdf(
+                list.map(b => ({ code, billNo: b.bill_no, date: b.date, advance: b.advance, hire: b.hire, rows: b.lines || [] })),
+                name, (done) => setPdf(p => ({ ...p, done })),
+            );
+        } catch {
+            error(tr('Could not make the PDF. Please try again.', 'PDF ගොනුව සෑදීමට නොහැකි විය. නැවත උත්සාහ කරන්න.'));
+        } finally {
+            setPdf(null);
+        }
+    };
 
     // Run one change, then read the supplier again
     const run = async (request, done, failed) => {
@@ -125,6 +145,10 @@ export default function SupplierBillsPage({ code, detail, tab, setTab, settleAll
                 {tile(tr('Paid amount (not used yet)', 'ගෙවූ මුදල (තවම භාවිත නොකළ)'), `Rs. ${money(unused)}`, 'text-success')}
                 {tile(tr('Still to pay', 'තවම ගෙවිය යුතු'), `Rs. ${money(Math.max(0, sum(open, 'balance') - unused))}`, 'text-danger')}
                 <div className="ms-auto d-flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-sm btn-outline-primary fw-bold" disabled={!!pdf || shown.length === 0} onClick={() => downloadPdf(shown, TOTAL)}
+                        title={tr('Download all the bills in this list as one PDF', 'මෙම ලැයිස්තුවේ සියලුම බිල්පත් එක් PDF ගොනුවක් ලෙස බාගන්න')}>
+                        {pdf?.key === TOTAL ? `${tr('Making PDF', 'PDF සාදමින්')} ${pdf.done} / ${pdf.all}` : `⬇ ${tr('Download bills PDF', 'බිල්පත් PDF බාගන්න')} (${shown.length})`}
+                    </button>
                     <button type="button" className="btn btn-sm btn-success fw-bold" disabled={payableTotal <= 0} onClick={() => { setMsg(null); setTab('credit'); setSettling(TOTAL); }}
                         title={payableTotal <= 0 ? tr('There are no printed bills to settle', 'පියවීමට මුද්‍රිත බිල්පත් නැත') : undefined}>
                         {tr('Settle total', 'මුළු එකතුව පියවන්න')}
@@ -232,6 +256,7 @@ export default function SupplierBillsPage({ code, detail, tab, setTab, settleAll
                                             ) : money(b.balance)}
                                         </td>
                                         <td className="text-nowrap" onClick={(e) => e.stopPropagation()}>
+                                            <button type="button" className="rec-btn me-1" disabled={!!pdf} title={tr('Download this bill as a PDF', 'මෙම බිල PDF ලෙස බාගන්න')} onClick={() => downloadPdf([b], key)}>{pdf?.key === key ? '...' : '⬇ PDF'}</button>
                                             {b.bill_no && !b.settled && balance > 0 && (
                                                 <>
                                                     <button type="button" className="rec-btn is-settle me-1" disabled={busy} onClick={() => { setMsg(null); setSettling(b.bill_no); }}>{tr('Settle', 'පියවන්න')}</button>

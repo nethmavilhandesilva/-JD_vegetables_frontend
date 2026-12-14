@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../api';
 import { tr } from '../../i18n/language';
 
@@ -28,7 +28,7 @@ const styles = `
     .stock-mgmt .sm-card { background:var(--bg-card, #175E85); border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:14px; padding:16px; margin-bottom:16px; box-shadow:var(--shadow-card); color:var(--text-primary, #F2FAFD); }
     .stock-mgmt .sm-label { display:block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--text-secondary, #CBE6F4); margin-bottom:5px; }
     .stock-mgmt table { width:100%; border-collapse:collapse; }
-    .stock-mgmt thead th { background:var(--bg-table-head, #114B6B) !important; color:var(--text-primary, #F2FAFD) !important; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:10px 10px; white-space:nowrap; position:sticky; top:0; z-index:1; }
+    .stock-mgmt thead th { background:var(--bg-table-head, #114B6B) !important; color:var(--text-primary, #F2FAFD) !important; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:10px 10px; white-space:nowrap; position:sticky; top:var(--sm-top, 57px); z-index:5; }
     .stock-mgmt tbody td { color:#0A2E44 !important; font-weight:700; padding:7px 10px; border-bottom:1px solid rgba(17,75,107,.12); vertical-align:middle; }
     .stock-mgmt tbody tr td { background:var(--bg-table-row-odd, #DCEFF8); }
     .stock-mgmt tbody tr.sm-alt td { background:var(--bg-table-row-even, #CEE6F3); }
@@ -45,6 +45,24 @@ const styles = `
     .stock-mgmt .sm-zero { color:#15803D !important; }
     .stock-mgmt .sm-add .form-control { background:var(--bg-input, #DCEFF8) !important; color:#08273A !important; font-weight:700; }
     .stock-mgmt .sm-manual { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#02689C; margin-left:6px; }
+    /* clip (not hidden): a scroll box around the table would stop the header from sticking to the page */
+    .stock-mgmt .sm-table { padding:0; overflow:clip; }
+    html:has(.stock-mgmt), body:has(.stock-mgmt), body:has(.stock-mgmt) #root, body:has(.stock-mgmt) .layout-main { overflow-x:clip !important; overflow-y:visible !important; }
+    @media (max-width: 991.98px) {
+        .stock-mgmt .sm-table table { display:table; overflow:visible; }
+    }
+    @media (max-width: 767.98px) {
+        /* phones: if the table is still too wide, the page moves sideways too (nothing is cut off) */
+        html:has(.stock-mgmt) { overflow-x:auto !important; }
+        body:has(.stock-mgmt), body:has(.stock-mgmt) #root, body:has(.stock-mgmt) .layout-main { overflow-x:visible !important; max-width:none !important; }
+        .stock-mgmt .sm-table { width:max-content; min-width:100%; }
+        .stock-mgmt .sm-table td:nth-child(2) { max-width:110px; }
+        .stock-mgmt .sm-table thead th { white-space:normal; font-size:8.5px; letter-spacing:0; padding:7px 3px; }
+        .stock-mgmt .sm-table tbody td { font-size:11px; padding:5px 3px; overflow-wrap:break-word; }
+        .stock-mgmt .sm-table td.num { white-space:normal; }
+        .stock-mgmt .sm-table .sm-in { width:68px; min-width:0; padding:0 4px; font-size:11px; }
+        .stock-mgmt .sm-table .sm-diff { padding:3px 2px; }
+    }
     .sm-modal-back { position:fixed; inset:0; background:rgba(5,25,38,.6); display:flex; align-items:center; justify-content:center; z-index:1100; }
     .sm-modal { background:var(--bg-card, #175E85); color:var(--text-primary, #F2FAFD); border:1px solid rgba(144,224,239,.36); border-radius:14px; width:min(520px, 94vw); padding:18px; box-shadow:0 20px 40px rgba(0,0,0,.4); }
     .sm-modal textarea { width:100%; min-height:120px; border-radius:10px; border:1px solid transparent; background:#DCEFF8; color:#08273A; padding:10px; font-weight:600; }
@@ -98,6 +116,15 @@ export default function StockManagementPage() {
     }, []);
 
     useEffect(() => { load(null); }, [load]);
+    // The table header sticks right under the fixed top bar, whose height changes when its links wrap
+    const page = useRef(null);
+    useEffect(() => {
+        const bar = document.querySelector('nav.fixed-top');
+        if (!bar) { page.current.style.setProperty('--sm-top', '0px'); return undefined; }
+        const watch = new ResizeObserver(() => page.current?.style.setProperty('--sm-top', `${bar.offsetHeight}px`));
+        watch.observe(bar);
+        return () => watch.disconnect();
+    }, []);
 
     // Current advance / hire of every supplier in the table
     const supplierCodes = useMemo(() => [...new Set(rows.map(r => r.supplier_code))].sort(), [rows]);
@@ -300,7 +327,7 @@ export default function StockManagementPage() {
         : '';
 
     return (
-        <div className="stock-mgmt">
+        <div className="stock-mgmt" ref={page}>
             <style>{styles}</style>
 
             <div className="sm-card">
@@ -369,54 +396,53 @@ export default function StockManagementPage() {
                 {msg && <div className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
             </div>
 
-            <div className="sm-card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div style={{ maxHeight: 'calc(100vh - 330px)', overflow: 'auto' }}>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</th>
-                                <th>{tr('Item Name', 'අයිතම නම')}</th>
-                                <th className="num" title={tr('Bought packs', 'මිලදී ගත් මලු')}>BP</th>
-                                <th className="num" title={tr('Sold packs (sold kg)', 'විකුණූ මලු (විකුණූ kg)')}>SP</th>
-                                <th className="num" title={tr('BP − SP', 'BP − SP')}>{tr('Balance', 'ශේෂය')}</th>
-                                <th className="num">{tr('Hire', 'කුලී')}</th>
-                                <th className="num">{tr('Advance', 'අත්තිකාරම්')}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading && <tr><td colSpan={7} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
-                            {!loading && groups.length === 0 && (
-                                <tr><td colSpan={7} className="text-center py-4">{tr('No sales or records for this period.', 'මෙම කාලය සඳහා විකුණුම් හෝ වාර්තා නැත.')}</td></tr>
-                            )}
-                            {!loading && groups.map(([sup, items], g) => items.map((r, i) => {
-                                const k = rowKey(r);
-                                return (
-                                    <tr key={k} className={`${g % 2 ? 'sm-alt' : ''} ${i === 0 ? 'sm-first' : ''}`}>
-                                        {i === 0 && <td rowSpan={items.length} className="sm-supcell">{sup}</td>}
-                                        <td>
-                                            {r.item_name || r.item_code}
-                                            {r.manual && <>
-                                                <span className="sm-manual">{tr('added', 'එක් කළ')}</span>
-                                                <button type="button" className="btn btn-link btn-sm p-0 ms-2 fw-bold" style={{ color: '#C0392B', textDecoration: 'none' }}
-                                                    title={tr('Remove this record', 'මෙම වාර්තාව ඉවත් කරන්න')} disabled={savingKey !== null} onClick={() => removeRecord(r)}>✕</button>
-                                            </>}
-                                        </td>
-                                        <td className="num">
-                                            <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${tr('Bought Packs', 'මිලදී ගත් මලු')} ${sup} ${r.item_code}`}
-                                                value={typed(r, 'bought_packs')} onChange={e => setTyped(r, 'bought_packs', e.target.value)}
-                                                onBlur={() => commit(r, 'bought_packs')} onKeyDown={enterToSave} />
-                                        </td>
-                                        <td className="num">{short(r.sold_packs)} ({short(r.sold_weight)})</td>
-                                        <td className="num">{savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span> : diffCell(r, diffOf(r.bought_packs, r.sold_packs))}</td>
-                                        {/* Hire and advance belong to the supplier: one box for all the supplier's items */}
-                                        {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'hire', tr('Hire', 'කුලී'))}</td>}
-                                        {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'advance', tr('Advance', 'අත්තිකාරම්'))}</td>}
-                                    </tr>
-                                );
-                            }))}
-                        </tbody>
-                    </table>
-                </div>
+            {/* The table grows down the page; its header stays under the top bar while the page scrolls */}
+            <div className="sm-card sm-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</th>
+                            <th>{tr('Item Name', 'අයිතම නම')}</th>
+                            <th className="num" title={tr('Bought packs', 'මිලදී ගත් මලු')}>BP</th>
+                            <th className="num" title={tr('Sold packs (sold kg)', 'විකුණූ මලු (විකුණූ kg)')}>SP</th>
+                            <th className="num" title={tr('BP − SP', 'BP − SP')}>{tr('Balance', 'ශේෂය')}</th>
+                            <th className="num">{tr('Hire', 'කුලී')}</th>
+                            <th className="num">{tr('Advance', 'අත්තිකාරම්')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {loading && <tr><td colSpan={7} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
+                        {!loading && groups.length === 0 && (
+                            <tr><td colSpan={7} className="text-center py-4">{tr('No sales or records for this period.', 'මෙම කාලය සඳහා විකුණුම් හෝ වාර්තා නැත.')}</td></tr>
+                        )}
+                        {!loading && groups.map(([sup, items], g) => items.map((r, i) => {
+                            const k = rowKey(r);
+                            return (
+                                <tr key={k} className={`${g % 2 ? 'sm-alt' : ''} ${i === 0 ? 'sm-first' : ''}`}>
+                                    {i === 0 && <td rowSpan={items.length} className="sm-supcell">{sup}</td>}
+                                    <td>
+                                        {r.item_name || r.item_code}
+                                        {r.manual && <>
+                                            <span className="sm-manual">{tr('added', 'එක් කළ')}</span>
+                                            <button type="button" className="btn btn-link btn-sm p-0 ms-2 fw-bold" style={{ color: '#C0392B', textDecoration: 'none' }}
+                                                title={tr('Remove this record', 'මෙම වාර්තාව ඉවත් කරන්න')} disabled={savingKey !== null} onClick={() => removeRecord(r)}>✕</button>
+                                        </>}
+                                    </td>
+                                    <td className="num">
+                                        <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${tr('Bought Packs', 'මිලදී ගත් මලු')} ${sup} ${r.item_code}`}
+                                            value={typed(r, 'bought_packs')} onChange={e => setTyped(r, 'bought_packs', e.target.value)}
+                                            onBlur={() => commit(r, 'bought_packs')} onKeyDown={enterToSave} />
+                                    </td>
+                                    <td className="num">{short(r.sold_packs)} ({short(r.sold_weight)})</td>
+                                    <td className="num">{savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span> : diffCell(r, diffOf(r.bought_packs, r.sold_packs))}</td>
+                                    {/* Hire and advance belong to the supplier: one box for all the supplier's items */}
+                                    {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'hire', tr('Hire', 'කුලී'))}</td>}
+                                    {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'advance', tr('Advance', 'අත්තිකාරම්'))}</td>}
+                                </tr>
+                            );
+                        }))}
+                    </tbody>
+                </table>
             </div>
 
             {note && (
