@@ -21,6 +21,10 @@ const rowKey = (r) => `${r.supplier_code}|${r.item_code}`;
 // '' -> null, otherwise a number (the inputs keep what was typed as text)
 const toNum = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
+// Bought packs of a row: the typed value, or the sold packs until one is typed (not saved, so it
+// follows the sales). A row added by hand with no sales stays empty.
+const boughtPacks = (r) => r.bought_packs ?? (Number(r.sold_packs) > 0 ? Number(r.sold_packs) : null);
+
 const styles = `
     body:has(.stock-mgmt) { display:block !important; }
     body:has(.stock-mgmt) #root, body:has(.stock-mgmt) .layout-main { width:100% !important; max-width:none !important; }
@@ -278,7 +282,8 @@ export default function StockManagementPage() {
     const typed = (row, field) => {
         const e = edits[rowKey(row)];
         if (e && field in e) return e[field];
-        return row[field] === null || row[field] === undefined ? '' : String(row[field]);
+        const value = field === 'bought_packs' ? boughtPacks(row) : row[field];
+        return value === null || value === undefined ? '' : String(value);
     };
     const setTyped = (row, field, value) => setEdits(es => ({ ...es, [rowKey(row)]: { ...es[rowKey(row)], [field]: value } }));
     // Save when leaving the box (or Enter), only if the value changed
@@ -363,8 +368,8 @@ export default function StockManagementPage() {
                             value={search} onChange={e => setSearch(e.target.value)} />
                     </div>
                     <div className="ms-auto" style={{ fontSize: 12, color: '#98C7DF', maxWidth: 420 }}>
-                        {tr('BP = bought packs, SP = sold packs (kg). Balance = BP − SP. Type BP, Hire or Advance and press Enter. Click a balance to write a note.',
-                            'BP = මිලදී ගත් මලු, SP = විකුණූ මලු (kg). ශේෂය = BP − SP. BP, කුලී හෝ අත්තිකාරම් ටයිප් කර Enter ඔබන්න. සටහනක් ලිවීමට ශේෂය ක්ලික් කරන්න.')}
+                        {tr('BP = bought packs (same as SP until you change it), SP = sold packs (kg). Balance = BP − SP. Type BP, Hire or Advance and press Enter. Click a balance to write a note.',
+                            'BP = මිලදී ගත් මලු (වෙනස් කරන තුරු SP ට සමානයි), SP = විකුණූ මලු (kg). ශේෂය = BP − SP. BP, කුලී හෝ අත්තිකාරම් ටයිප් කර Enter ඔබන්න. සටහනක් ලිවීමට ශේෂය ක්ලික් කරන්න.')}
                     </div>
                 </div>
                 <form className="sm-add d-flex flex-wrap align-items-end gap-2 mt-3 pt-3" style={{ borderTop: '1px solid rgba(144,224,239,.22)' }} onSubmit={addRecord}>
@@ -434,7 +439,7 @@ export default function StockManagementPage() {
                                             onBlur={() => commit(r, 'bought_packs')} onKeyDown={enterToSave} />
                                     </td>
                                     <td className="num">{short(r.sold_packs)} ({short(r.sold_weight)})</td>
-                                    <td className="num">{savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span> : diffCell(r, diffOf(r.bought_packs, r.sold_packs))}</td>
+                                    <td className="num">{savingKey === k ? <span className="sm-saving">{tr('Saving...', 'සුරකිමින්...')}</span> : diffCell(r, diffOf(boughtPacks(r), r.sold_packs))}</td>
                                     {/* Hire and advance belong to the supplier: one box for all the supplier's items */}
                                     {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'hire', tr('Hire', 'කුලී'))}</td>}
                                     {i === 0 && <td rowSpan={items.length} className="num">{chargeBox(sup, 'advance', tr('Advance', 'අත්තිකාරම්'))}</td>}
@@ -451,7 +456,7 @@ export default function StockManagementPage() {
                         <h5 style={{ color: 'var(--text-primary, #F2FAFD)', fontWeight: 700, marginBottom: 4 }}>{tr('Remaining balance', 'ඉතිරි ශේෂය')}</h5>
                         <div style={{ fontSize: 13, color: 'var(--text-secondary, #CBE6F4)', marginBottom: 12 }}>
                             {note.row.supplier_code} · {note.row.item_code} {note.row.item_name ? `(${note.row.item_name})` : ''}
-                            {diffOf(note.row.bought_packs, note.row.sold_packs) !== null && <> · {tr('Balance', 'ශේෂය')}: <b>{qty(diffOf(note.row.bought_packs, note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
+                            {diffOf(boughtPacks(note.row), note.row.sold_packs) !== null && <> · {tr('Balance', 'ශේෂය')}: <b>{qty(diffOf(boughtPacks(note.row), note.row.sold_packs))} {tr('packs', 'මලු')}</b></>}
                         </div>
                         <label className="sm-label" htmlFor="sm-note" style={{ display: 'block', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text-secondary, #CBE6F4)', marginBottom: 5 }}>
                             {tr('Description', 'විස්තරය')}

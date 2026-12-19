@@ -416,6 +416,43 @@ const BulkUpdateContextMenu = React.memo(({
     );
 });
 
+// Supplier codes of a side bar. Kept outside SupplierReport for the same reason as
+// BulkUpdateContextMenu: defined inside, the 3s auto-refresh rebuilt the list and its
+// scroll position jumped back to the top.
+const SupplierCodeList = ({ items, type, searchTerm, onPrintedClick, onUnprintedClick }) => {
+    const groupedItems = useMemo(() => {
+        return items.reduce((acc, item) => {
+            const { supplier_code, supplier_bill_no } = item;
+            if (!supplier_code) return acc;
+            if (!acc[supplier_code]) acc[supplier_code] = [];
+            if (type === 'printed' && supplier_bill_no) acc[supplier_code].push(supplier_bill_no);
+            else if (type === 'unprinted' && !acc[supplier_code].includes(supplier_code)) acc[supplier_code].push(supplier_code);
+            return acc;
+        }, {});
+    }, [items, type]);
+
+    const supplierCodes = Object.keys(groupedItems);
+    const buttonBaseStyle = { width: '100%', display: 'block', textAlign: 'left', padding: '10px 15px', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', border: 'none', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', fontSize: '1rem', marginBottom: '4px', boxSizing: 'border-box' };
+    // Same light blue on both lists (matches the billing screen side lists)
+    const buttonStyle = { ...buttonBaseStyle, backgroundColor: 'var(--side-item, rgba(0, 150, 199, 0.30))', border: '1px solid var(--side-item-line, rgba(0, 180, 216, 0.45))', borderRadius: '10px', color: 'var(--text-primary, #F2FAFD)' };
+
+    if (items.length === 0) return <p style={{ color: '#dbeafe', padding: '10px' }}>{searchTerm ? `No results found` : tr('No suppliers in this category', 'මෙම ප්‍රවර්ගයේ සැපයුම්කරු නොමැත')}</p>;
+
+    return (
+        <div style={listContainerStyle}>
+            {supplierCodes.map(code => (
+                <div key={code}>
+                    {groupedItems[code].map(id => (
+                        <button key={id} onClick={() => type === 'printed' ? onPrintedClick(code, id) : onUnprintedClick(code, null)} style={buttonStyle}>
+                            <span style={{ display: "block", textAlign: "left", fontSize: "15px", fontWeight: "600" }}>{type === 'printed' ? `${code}-${id}` : `${code}`}</span>
+                        </button>
+                    ))}
+                </div>
+            ))}
+        </div>
+    );
+};
+
 const SupplierReport = () => {
     const navigate = useNavigate();
 
@@ -593,7 +630,8 @@ const SupplierReport = () => {
 
         } catch (error) {
             console.error('❌ Error fetching summary data:', error.message, error.response?.data);
-            setSummary({ printed: [], unprinted: [] });
+            // A failed auto-refresh keeps the lists (and their scroll position) as they are
+            if (!isAutoRefresh) setSummary({ printed: [], unprinted: [] });
         } finally {
             if (isAutoRefresh) {
                 setIsRefreshing(false);
@@ -1702,41 +1740,6 @@ const SupplierReport = () => {
         );
     };
 
-    // Helper component for rendering supplier codes
-    const SupplierCodeList = ({ items, type, searchTerm }) => {
-        const groupedItems = useMemo(() => {
-            return items.reduce((acc, item) => {
-                const { supplier_code, supplier_bill_no } = item;
-                if (!supplier_code) return acc;
-                if (!acc[supplier_code]) acc[supplier_code] = [];
-                if (type === 'printed' && supplier_bill_no) acc[supplier_code].push(supplier_bill_no);
-                else if (type === 'unprinted' && !acc[supplier_code].includes(supplier_code)) acc[supplier_code].push(supplier_code);
-                return acc;
-            }, {});
-        }, [items, type]);
-
-        const supplierCodes = Object.keys(groupedItems);
-        const buttonBaseStyle = { width: '100%', display: 'block', textAlign: 'left', padding: '10px 15px', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', border: 'none', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', fontSize: '1rem', marginBottom: '4px', boxSizing: 'border-box' };
-        // Same light blue on both lists (matches the billing screen side lists)
-        const buttonStyle = { ...buttonBaseStyle, backgroundColor: 'var(--side-item, rgba(0, 150, 199, 0.30))', border: '1px solid var(--side-item-line, rgba(0, 180, 216, 0.45))', borderRadius: '10px', color: 'var(--text-primary, #F2FAFD)' };
-
-        if (items.length === 0) return <p style={{ color: '#dbeafe', padding: '10px' }}>{searchTerm ? `No results found` : tr('No suppliers in this category', 'මෙම ප්‍රවර්ගයේ සැපයුම්කරු නොමැත')}</p>;
-
-        return (
-            <div style={listContainerStyle}>
-                {supplierCodes.map(code => (
-                    <div key={code}>
-                        {groupedItems[code].map(id => (
-                            <button key={id} onClick={() => type === 'printed' ? handlePrintedBillClick(code, id) : handleUnprintedBillClick(code, null)} style={buttonStyle}>
-                                <span style={{ display: "block", textAlign: "left", fontSize: "15px", fontWeight: "600" }}>{type === 'printed' ? `${code}-${id}` : `${code}`}</span>
-                            </button>
-                        ))}
-                    </div>
-                ))}
-            </div>
-        );
-    };
-
     // --- ALWAYS DISPLAYED DETAILS PANEL ---
     const renderDetailsPanel = () => {
         const panelContainerStyle = { backgroundColor: '#091d3d', padding: '30px', borderRadius: '12px', maxWidth: '100%', maxHeight: 'calc(100vh - 60px)', overflowY: 'auto', position: 'relative', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.2)', fontFamily: 'Roboto, Arial, sans-serif', marginTop: '-10px', width: '850px', minHeight: '550px', marginLeft: '0' };
@@ -2171,7 +2174,7 @@ const SupplierReport = () => {
                         <div className="sr-side-section" style={printedSectionStyle}>
                             <h2 style={{ ...printedHeaderStyle, padding: '0 25px 10px 25px', marginBottom: '15px' }}> {tr('Printed', 'මුද්‍රණය කළ')} </h2>
                             <input type="text" placeholder={tr('🔍 Search printed...', '🔍 මුද්‍රිත සෙවීම...')} value={printedSearchTerm} onChange={(e) => setPrintedSearchTerm(e.target.value)} style={{ ...searchBarStyle, marginBottom: '20px', height: '22px', padding: '12px 25px' }} />
-                            <SupplierCodeList items={filteredPrintedItems} type="printed" searchTerm={printedSearchTerm} />
+                            <SupplierCodeList items={filteredPrintedItems} type="printed" searchTerm={printedSearchTerm} onPrintedClick={handlePrintedBillClick} onUnprintedClick={handleUnprintedBillClick} />
                         </div>
                     </div>
                     <div className="sr-center" style={centerPanelContainerStyle}>{renderDetailsPanel()}</div>
@@ -2179,7 +2182,7 @@ const SupplierReport = () => {
                         <div className="sr-side-section" style={unprintedSectionStyle}>
                             <h2 style={{ ...unprintedHeaderStyle, padding: '0 25px 10px 25px', marginBottom: '15px', whiteSpace: 'nowrap' }}>{tr('Unprinted', 'මුද්‍රණය නොකළ')}</h2>
                             <input type="text" placeholder={tr('🔍 Search unprinted...', '🔍 මුද්‍රණ නොකළ සෙවීම...')} value={unprintedSearchTerm} onChange={(e) => setUnprintedSearchTerm(e.target.value)} style={{ ...searchBarStyle, marginBottom: '20px', height: '22px', padding: '12px 25px' }} />
-                            <SupplierCodeList items={filteredUnprintedItems} type="unprinted" searchTerm={unprintedSearchTerm} />
+                            <SupplierCodeList items={filteredUnprintedItems} type="unprinted" searchTerm={unprintedSearchTerm} onPrintedClick={handlePrintedBillClick} onUnprintedClick={handleUnprintedBillClick} />
                         </div>
                     </div>
                 </div>
