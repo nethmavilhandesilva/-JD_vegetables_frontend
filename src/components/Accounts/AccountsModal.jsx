@@ -229,15 +229,16 @@ export default function AccountsModal({ isOpen, onClose }) {
         const code = c.customer_code;
         const received = customerTab === 'received';
         const part = received ? c.received : c.credit;
-        const alsoOther = received ? !!c.credit : !!c.received;
+        // Received list: "also has credit". The Credit list shows no badge.
+        const alsoOther = received && !!c.credit;
         return (
             <tr key={code} className="clickable" onClick={() => go('customer', code)}>
                 <td className="fw-bold text-primary">
                     {/* a real button, so the row also opens with the keyboard */}
                     <button type="button" className="code-btn" title={tr('Open this customer', 'මෙම පාරිභෝගිකයා විවෘත කරන්න')}>{code}</button>
                     {alsoOther && (
-                        <span className={`badge ms-2 ${received ? 'bg-danger' : 'bg-success'}`} style={{ fontSize: '0.65rem' }}>
-                            {received ? tr('also has credit', 'ණයද ඇත') : tr('some bills settled', 'බිල්පත් කිහිපයක් පියවා ඇත')}
+                        <span className="badge ms-2 bg-danger" style={{ fontSize: '0.65rem' }}>
+                            {tr('also has credit', 'ණයද ඇත')}
                         </span>
                     )}
                 </td>
