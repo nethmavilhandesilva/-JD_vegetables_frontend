@@ -5,7 +5,9 @@ import { tr } from '../../i18n/language';
 // Accounts > Cheques. Two pages, both in cheque date order (from the server):
 //  - Cheques: cheques whose status is not chosen yet; green when the cheque date is today or
 //    earlier. Choosing a status (get cash / deposit to bank / given to) moves it to the Cheque List.
-//  - Cheque List: cheques with a status. A deposited cheque is clicked to mark it credited or returned.
+//  - Cheque List: cheques with a status. A deposited or given cheque is clicked to mark it credited or
+//    returned; a given cheque keeps the person's name, so it shows both tags (Given to: X + Credited).
+//  Both tables: latest cheque date first.
 // The customer code opens the cheque in the form to change its details or delete it.
 // Statuses (payment_option): cash, bank (deposited), given (+ given_to name), credited, returned.
 
@@ -112,8 +114,10 @@ export default function ChequesPanel() {
 
     useEffect(() => { load(); }, [load]);
 
-    const pending = useMemo(() => cheques.filter((c) => !c.payment_option), [cheques]);
-    const listed = useMemo(() => cheques.filter((c) => c.payment_option), [cheques]);
+    // Latest cheque date first (then the newest entry)
+    const byChequeDateDesc = (a, b) => String(b.cheque_date || '').localeCompare(String(a.cheque_date || '')) || (b.id || 0) - (a.id || 0);
+    const pending = useMemo(() => cheques.filter((c) => !c.payment_option).sort(byChequeDateDesc), [cheques]);
+    const listed = useMemo(() => cheques.filter((c) => c.payment_option).sort(byChequeDateDesc), [cheques]);
     const sumAmounts = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
     const pendingTotal = useMemo(() => sumAmounts(pending), [pending]);
     const listedTotal = useMemo(() => sumAmounts(listed), [listed]);
@@ -289,18 +293,32 @@ export default function ChequesPanel() {
                                         <td className="text-nowrap fw-semibold">{c.cheque_date}</td>
                                         <td className="text-end">{money(c.amount)}</td>
                                         <td>
+                                            {['credited', 'returned'].includes(c.payment_option) && c.given_to ? (
+                                                // Given to someone, then credited / returned: both tags
+                                                <button type="button" className="btn btn-sm p-0 border-0 d-inline-flex align-items-center gap-1"
+                                                    aria-expanded={actionsFor === c.id} onClick={() => setActionsFor(actionsFor === c.id ? null : c.id)}
+                                                    title={tr('Options', 'විකල්ප')}>
+                                                    <span className="badge fs-6 chq-given">{statusText('given')}: {c.given_to}</span>
+                                                    <span className={`badge fs-6 ${statusBadge[c.payment_option]}`}>{statusText(c.payment_option)} ▾</span>
+                                                </button>
+                                            ) : (
                                             <button type="button" className={`btn btn-sm badge border-0 fs-6 ${statusBadge[c.payment_option] || 'bg-secondary'}`}
                                                 aria-expanded={actionsFor === c.id} onClick={() => setActionsFor(actionsFor === c.id ? null : c.id)}
-                                                title={c.payment_option === 'bank' ? tr('Mark credited or returned', 'බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කරන්න') : tr('Options', 'විකල්ප')}>
+                                                title={['bank', 'given'].includes(c.payment_option) ? tr('Mark credited or returned', 'බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කරන්න') : tr('Options', 'විකල්ප')}>
                                                 {statusText(c.payment_option)}{c.payment_option === 'given' && c.given_to ? `: ${c.given_to}` : ''} ▾
                                             </button>
+                                            )}
                                         </td>
                                     </tr>
                                     {actionsFor === c.id && (
                                         <tr><td colSpan={5} style={{ background: '#e8f5e9' }}>
                                             <div className="d-flex flex-wrap align-items-center gap-2">
-                                                {c.payment_option === 'bank' && <>
-                                                    <span className="fw-semibold me-1">{tr('This deposited cheque was:', 'මෙම තැන්පත් කළ චෙක්පත:')}</span>
+                                                {['bank', 'given'].includes(c.payment_option) && <>
+                                                    <span className="fw-semibold me-1">
+                                                        {c.payment_option === 'given'
+                                                            ? tr(`This cheque given to ${c.given_to || ''} was:`, `${c.given_to || ''} හට දුන් මෙම චෙක්පත:`)
+                                                            : tr('This deposited cheque was:', 'මෙම තැන්පත් කළ චෙක්පත:')}
+                                                    </span>
                                                     <button type="button" className="btn btn-sm btn-success fw-bold"
                                                         onClick={() => setStatus(c, { payment_option: 'credited' }, tr(`${c.customer_code} (${c.cheque_date}): Credited.`, `${c.customer_code} (${c.cheque_date}): බැර විය.`))}>
                                                         ✓ {statusText('credited')}
@@ -310,12 +328,17 @@ export default function ChequesPanel() {
                                                         ↩ {statusText('returned')}
                                                     </button>
                                                 </>}
-                                                {['credited', 'returned'].includes(c.payment_option) && (
+                                                {['credited', 'returned'].includes(c.payment_option) && (c.given_to ? (
+                                                    <button type="button" className="btn btn-sm btn-outline-primary"
+                                                        onClick={() => setStatus(c, { payment_option: 'given', given_to: c.given_to }, tr(`${c.customer_code} (${c.cheque_date}): back to Given to ${c.given_to}.`, `${c.customer_code} (${c.cheque_date}): නැවත ${c.given_to} හට දුන් ලෙස.`))}>
+                                                        {tr(`Undo: back to Given to ${c.given_to}`, `අහෝසි කරන්න: නැවත ${c.given_to} හට දුන් ලෙස`)}
+                                                    </button>
+                                                ) : (
                                                     <button type="button" className="btn btn-sm btn-outline-primary"
                                                         onClick={() => setStatus(c, { payment_option: 'bank' }, tr(`${c.customer_code} (${c.cheque_date}): back to Deposited to bank.`, `${c.customer_code} (${c.cheque_date}): නැවත තැන්පත් කළ ලෙස.`))}>
                                                         {tr('Undo: back to Deposited', 'අහෝසි කරන්න: නැවත තැන්පත් කළ ලෙස')}
                                                     </button>
-                                                )}
+                                                ))}
                                                 <button type="button" className="btn btn-sm btn-outline-secondary"
                                                     onClick={() => setStatus(c, { payment_option: null }, tr(`${c.customer_code} (${c.cheque_date}): moved back to Cheques.`, `${c.customer_code} (${c.cheque_date}): නැවත චෙක්පත් වෙත ගෙන යන ලදී.`))}>
                                                     {tr('Move back to Cheques', 'නැවත චෙක්පත් වෙත')}
@@ -333,7 +356,7 @@ export default function ChequesPanel() {
             <div className="small text-muted mt-2">
                 {page === 'pending'
                     ? tr('Green row: the cheque date is today or earlier. Choosing a status moves the cheque to the Cheque List.', 'කොළ පේළිය: චෙක්පත් දිනය අද හෝ ඊට පෙර. තත්ත්වයක් තේරූ විට චෙක්පත ලැයිස්තුවට යයි.')
-                    : tr('Click a status to change it; a deposited cheque can be marked Credited or Returned.', 'තත්ත්වය වෙනස් කිරීමට එය ක්ලික් කරන්න; තැන්පත් කළ චෙක්පතක් බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කළ හැක.')}
+                    : tr('Click a status to change it; a deposited or given cheque can be marked Credited or Returned.', 'තත්ත්වය වෙනස් කිරීමට එය ක්ලික් කරන්න; තැන්පත් කළ හෝ දුන් චෙක්පතක් බැර වූ හෝ ආපසු පැමිණි ලෙස සලකුණු කළ හැක.')}
                 {' '}{tr('Click a customer code to change or delete the cheque.', 'චෙක්පත වෙනස් කිරීමට හෝ මැකීමට පාරිභෝගික කේතය ක්ලික් කරන්න.')}
             </div>
         </>
