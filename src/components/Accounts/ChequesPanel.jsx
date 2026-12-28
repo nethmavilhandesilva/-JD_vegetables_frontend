@@ -39,7 +39,7 @@ const dueStyles = `
 `;
 const statusBadge = { cash: 'bg-success', bank: 'bg-primary', given: 'chq-given', credited: 'bg-success', returned: 'bg-danger' };
 
-/** The status dropdown on the Cheques page. "Given to" first asks for the person's name. */
+/** The status dropdown on the Cheques page. "Given to" asks for the person's name, then Credited or Returned. */
 function StatusPicker({ cheque, onSave }) {
     const [askName, setAskName] = useState(false);
     const [name, setName] = useState('');
@@ -52,9 +52,11 @@ function StatusPicker({ cheque, onSave }) {
         const ok = await onSave(cheque, changes);
         if (!ok) setSaving(false); // on success the row moves to the Cheque List
     };
-    const saveName = () => {
+    const creditedRef = useRef(null);
+    // Given to <name>, then credited / returned: the Cheque List shows both tags
+    const saveName = (status) => {
         if (!name.trim()) { nameRef.current?.focus(); return; }
-        save({ payment_option: 'given', given_to: name.trim() });
+        save({ payment_option: status, given_to: name.trim() });
     };
 
     if (askName) {
@@ -64,10 +66,14 @@ function StatusPicker({ cheque, onSave }) {
                     placeholder={tr('Given to (name)', 'ලබා දුන් අයගේ නම')} aria-label={`${tr('Given to (name)', 'ලබා දුන් අයගේ නම')} ${label}`}
                     value={name} disabled={saving} onChange={(e) => setName(e.target.value)}
                     onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); saveName(); }
+                        // Enter: on to the Credited / Returned buttons
+                        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (name.trim()) creditedRef.current?.focus(); }
                         if (e.key === 'Escape') { e.stopPropagation(); setAskName(false); }
                     }} />
-                <button type="button" className="btn btn-sm btn-success fw-bold" disabled={saving} onClick={saveName}>{tr('Save', 'සුරකින්න')}</button>
+                <button ref={creditedRef} type="button" className="btn btn-sm btn-success fw-bold" disabled={saving}
+                    onKeyDown={(e) => e.stopPropagation()} onClick={() => saveName('credited')}>✓ {statusText('credited')}</button>
+                <button type="button" className="btn btn-sm btn-danger fw-bold" disabled={saving}
+                    onKeyDown={(e) => e.stopPropagation()} onClick={() => saveName('returned')}>↩ {statusText('returned')}</button>
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={saving} onClick={() => setAskName(false)}>{tr('Cancel', 'අවලංගු')}</button>
             </div>
         );
