@@ -1203,15 +1203,6 @@ const SupplierReport = () => {
             return;
         }
 
-        // Earlier day: only today's records can get a new supplier / customer code here
-        if (historyDateRef.current && (finalSupplierCode || finalCustomerCode)) {
-            alert(tr(
-                `You are viewing ${historyDateRef.current}. Supplier and customer codes can only be changed on today's records; supplier weight and price can be changed.`,
-                `ඔබ ${historyDateRef.current} බලමින් සිටී. සැපයුම්කරු / පාරිභෝගික කේත වෙනස් කළ හැක්කේ අද වාර්තා වල පමණි; සැපයුම්කරු බර සහ මිල වෙනස් කළ හැක.`
-            ));
-            return;
-        }
-
         // Pause auto-refresh during update
         isPrintingOrUpdatingRef.current = true;
 
@@ -1224,7 +1215,9 @@ const SupplierReport = () => {
                 const payload = {
                     transaction_ids: selectedTransactionIds,
                     ...(finalSupplierCode && { supplier_code: finalSupplierCode }),
-                    ...(finalCustomerCode && { customer_code: finalCustomerCode })
+                    ...(finalCustomerCode && { customer_code: finalCustomerCode }),
+                    // Earlier day: the records live in sales_histories
+                    ...(historyDateRef.current && { source: 'history' })
                 };
                 response = await api.put(`/sales/bulk-update-supplier`, payload);
             }
