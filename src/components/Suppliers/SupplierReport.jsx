@@ -1384,7 +1384,7 @@ const SupplierReport = () => {
     }), [selectedSupplier, supplierDetails, billSize, advanceAmount, hireAmount, payingAmount, farmerLoanTotal, isBulkPrintEnabled, printPackSheet, billSaleDate]);
 
     // F4: open the app's own print window. Nothing is marked printed until Print is pressed.
-    const handlePrint = useCallback(() => {
+    const openPrintWindow = useCallback(() => {
         if (!supplierDetails || supplierDetails.length === 0) return;
 
         // Pause auto-refresh while the print window is open
@@ -1469,6 +1469,63 @@ const SupplierReport = () => {
         });
     }, [supplierDetails, selectedBillNo, isUnprintedBill, phoneNo, advanceAmount, hireAmount, selectedSupplier, getBillContent, getA4Content, printFormat]);
 
+    // Before printing: if the farmer has an open loan on the Loan Management Board
+    // (farmer loans minus settlements), ask first. { code, amount } while asking.
+    const [loanWarning, setLoanWarning] = useState(null);
+    const loanCheckBusyRef = useRef(false);
+    const handlePrint = useCallback(async () => {
+        if (!supplierDetails || supplierDetails.length === 0 || loanCheckBusyRef.current) return;
+        loanCheckBusyRef.current = true;
+        try {
+            const outstanding = await fetchFarmerLoanTotal(selectedSupplier);
+            if (outstanding > 0.005) {
+                setLoanWarning({ code: selectedSupplier, amount: outstanding });
+                return;
+            }
+        } finally {
+            loanCheckBusyRef.current = false;
+        }
+        openPrintWindow();
+    }, [supplierDetails, selectedSupplier, fetchFarmerLoanTotal, openPrintWindow]);
+
+    const renderLoanWarningModal = () => {
+        if (!loanWarning) return null;
+        const cancel = () => setLoanWarning(null);
+        const printAnyway = () => { setLoanWarning(null); openPrintWindow(); };
+        const amount = loanWarning.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return (
+            <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10001 }}
+                onClick={cancel}
+                onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Escape') cancel();
+                }}>
+                <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
+                    style={{ backgroundColor: '#fff', color: '#212529', borderRadius: '12px', width: '92%', maxWidth: '440px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)' }}>
+                    <div style={{ backgroundColor: '#dc3545', color: '#fff', padding: '12px 16px', fontWeight: 'bold', fontSize: '16px' }}>
+                        ⚠️ {tr('Supplier has a loan', 'සැපයුම්කරුට ණයක් ඇත')}
+                    </div>
+                    <div style={{ padding: '18px 16px', fontSize: '15px', lineHeight: 1.5 }}>
+                        {tr(
+                            <>Supplier <b>{loanWarning.code}</b> has a loan of <b>Rs. {amount}</b> on the Loan Management Board. Do you want to print the bill?</>,
+                            <>සැපයුම්කරු <b>{loanWarning.code}</b> හට ණය කළමනාකරණ පුවරුවේ <b>රු. {amount}</b> ක ණයක් ඇත. බිල්පත මුද්‍රණය කරන්නද?</>
+                        )}
+                    </div>
+                    <div style={{ padding: '12px 16px', borderTop: '1px solid #ddd', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                        <button onClick={cancel}
+                            style={{ padding: '8px 18px', backgroundColor: '#6c757d', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+                            {tr('Cancel', 'අවලංගු කරන්න')}
+                        </button>
+                        <button autoFocus onClick={printAnyway}
+                            style={{ padding: '8px 18px', backgroundColor: '#ffc107', color: '#343a40', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+                            🖨️ {tr('Print bill', 'බිල්පත මුද්‍රණය')}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
     // Cancel in the print window: nothing was marked, the bill stays unprinted
     const handleCancelPrintJob = () => {
         setPrintJob(null);
@@ -1530,6 +1587,7 @@ const SupplierReport = () => {
     useEffect(() => {
         const handleKeyDown = (event) => {
             if (event.key === 'F1' || event.keyCode === 112) { event.preventDefault(); return false; }
+            if (loanWarning) return; // the loan question is open
             if ((event.key === 'F4' || event.keyCode === 115) && supplierDetails.length > 0 && !isDetailsLoading) {
                 event.preventDefault();
                 handlePrint();
@@ -1541,7 +1599,7 @@ const SupplierReport = () => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [supplierDetails, handlePrint, isDetailsLoading]);
+    }, [supplierDetails, handlePrint, isDetailsLoading, loanWarning]);
     // F2 quick preview: shows the same bill content handlePrint would send to the
     // printer, in a small scrollable modal, without opening the print dialog.
     const renderBillPreviewModal = () => {
@@ -2183,6 +2241,7 @@ const SupplierReport = () => {
             {renderImageModal()}
             {renderEditModal()}
             {renderBillPreviewModal()}
+            {renderLoanWarningModal()}
             <BulkUpdateContextMenu
                 show={bulkUpdateContextMenu.show}
                 selectionCriteria={selectionCriteria}

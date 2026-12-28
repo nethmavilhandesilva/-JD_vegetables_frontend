@@ -26,8 +26,21 @@ const expenseOptions = [
 ];
 
 // Types that can be chosen. Customer loans (old / today) are no longer entered here (see Old
-// Customer Loans); records already saved with those types can still be edited.
-const LOAN_TYPES = ['farmer_old', 'farmer_today', 'ingoing', 'outgoing', 'returns'];
+// Customer Loans); farmer settlements (farmer_today) are made with the Settle button of a loan.
+// Records already saved with those types can still be edited.
+const LOAN_TYPES = ['farmer_old', 'ingoing', 'outgoing', 'returns'];
+
+const typeLabel = (type) => ({
+    old: tr('Cus Settle Loans', 'වෙළෙන්දාගේ ලාද පරණ නය'),
+    today: tr('Cus Loans', 'වෙළෙන්දාගේ අද දින නය ගැනීම'),
+    farmer_old: tr('Farmers Loans', 'ගොවියා ලාද පරණ නය'),
+    farmer_today: tr('Farmers Settle Loans', 'ගොවියා අද දින නය ගැනීම'),
+    ingoing: tr('Other income', 'වෙනත් ලාභීම/ආදායම්'),
+    outgoing: tr('Expenses', 'වි‍යදම්'),
+    returns: 'Returns',
+}[type] || type);
+
+const money = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const getInitialFormState = () => ({
     loan_id: '',
@@ -94,15 +107,20 @@ const LoanManager = () => {
         }
     }, []);
 
-    // Date filter at the top: the records of the chosen day (Date column); empty = the working day
-    const [viewDate, setViewDate] = useState('');
-    const [workingDate, setWorkingDate] = useState('');
-    const viewDateRef = useRef('');
+    // Date range filter at the top (Date column); both empty = all records
+    const [fromDate, setFromDate] = useState('');
+    const [toDate, setToDate] = useState('');
+    const [, setWorkingDate] = useState('');
+    const rangeRef = useRef({ from: '', to: '' });
     const [showDetailedReport, setShowDetailedReport] = useState(false);
+    const [tableLoading, setTableLoading] = useState(false);
 
     const fetchData = useCallback(async () => {
         try {
-            const params = viewDateRef.current ? { date: viewDateRef.current } : {};
+            const { from, to } = rangeRef.current;
+            const params = (from || to)
+                ? { start_date: from || to, end_date: to || from }
+                : { all: 1 };
             const { data } = await api.get('/customers-loans/data', { params });
             setGrnCodes(data.grnCodes.map(code => ({ value: code, label: code })));
             setLoans(data.loans);
@@ -111,8 +129,58 @@ const LoanManager = () => {
             console.error('Error fetching initial loan data:', error);
         } finally {
             setLoading(false);
+            setTableLoading(false);
         }
     }, []);
+
+    const changeRange = (from, to) => {
+        rangeRef.current = { from, to };
+        setFromDate(from);
+        setToDate(to);
+        setTableLoading(true);
+        fetchData();
+    };
+
+    // Settle button of a farmer loan: saves a farmer_today record (what "Farmers Settle Loans" did)
+    const [settle, setSettle] = useState(null); // { loan, outstanding, amount, bill_no, description, saving, error }
+    const openSettle = async (loan) => {
+        const code = loan.supplier_code || loan.customer_short_name;
+        setSettle({ loan, code, outstanding: null, amount: '', bill_no: loan.bill_no || '', description: 'ගොවියා ණය පියවීම', saving: false, error: '' });
+        try {
+            const { data } = await api.get(`/farmers/${encodeURIComponent(code)}/loans-total`);
+            const outstanding = parseFloat(data?.total_amount) || 0;
+            setSettle(prev => (prev && prev.loan.id === loan.id
+                ? { ...prev, outstanding, amount: prev.amount === '' && outstanding > 0 ? String(Math.round(outstanding * 100) / 100) : prev.amount }
+                : prev));
+        } catch {
+            setSettle(prev => (prev && prev.loan.id === loan.id ? { ...prev, outstanding: NaN } : prev));
+        }
+    };
+    const submitSettle = async (e) => {
+        e.preventDefault();
+        if (!settle || settle.saving) return;
+        const amount = parseFloat(settle.amount);
+        if (!(amount > 0)) {
+            setSettle(prev => ({ ...prev, error: tr('Enter the amount to settle.', 'පියවන මුදල ඇතුළත් කරන්න.') }));
+            return;
+        }
+        setSettle(prev => ({ ...prev, saving: true, error: '' }));
+        try {
+            await api.post('/customers-loans', {
+                loan_type: 'farmer_today',
+                settling_way: 'cash',
+                supplier_code: settle.code,
+                amount,
+                bill_no: settle.bill_no || '',
+                description: settle.description || 'ගොවියා ණය පියවීම',
+            });
+            setSettle(null);
+            setTableLoading(true);
+            fetchData();
+        } catch (error) {
+            setSettle(prev => ({ ...prev, saving: false, error: error.response?.data?.message || tr('Could not save the settlement.', 'පියවීම සුරැකිය නොහැක.') }));
+        }
+    };
 
     const fetchBillNos = useCallback(async () => {
         try {
@@ -376,20 +444,18 @@ const LoanManager = () => {
                     <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
                         <h3 className="mb-0">{tr('Loan Management Board', 'ණය කළමනාකරණ පුවරුව')}</h3>
                         <div className="d-flex align-items-center gap-2">
-                            <label className="fw-bold mb-0 text-nowrap">{tr('Show date', 'දිනය පෙන්වන්න')}</label>
-                            <input type="date" className="form-control form-control-sm" style={{ width: 170 }}
-                                value={viewDate || workingDate}
-                                onChange={(e) => {
-                                    const d = e.target.value === workingDate ? '' : e.target.value;
-                                    viewDateRef.current = d;
-                                    setViewDate(d);
-                                    setLoading(true);
-                                    fetchData();
-                                }} />
-                            {viewDate && (
+                            <label className="fw-bold mb-0 text-nowrap" htmlFor="loanFromDate">{tr('From', 'සිට')}</label>
+                            <input id="loanFromDate" type="date" className="form-control form-control-sm" style={{ width: 150 }}
+                                value={fromDate} max={toDate || undefined}
+                                onChange={(e) => changeRange(e.target.value, toDate)} />
+                            <label className="fw-bold mb-0 text-nowrap" htmlFor="loanToDate">{tr('To', 'දක්වා')}</label>
+                            <input id="loanToDate" type="date" className="form-control form-control-sm" style={{ width: 150 }}
+                                value={toDate} min={fromDate || undefined}
+                                onChange={(e) => changeRange(fromDate, e.target.value)} />
+                            {(fromDate || toDate) && (
                                 <button type="button" className="btn btn-sm btn-warning fw-bold text-nowrap"
-                                    onClick={() => { viewDateRef.current = ''; setViewDate(''); setLoading(true); fetchData(); }}>
-                                    ✕ {tr('Today', 'අද')}
+                                    onClick={() => changeRange('', '')}>
+                                    ✕ {tr('All records', 'සියලු වාර්තා')}
                                 </button>
                             )}
                         </div>
@@ -402,13 +468,7 @@ const LoanManager = () => {
                                     <label key={type} className="me-3">
                                         <input type="radio" name="loan_type" value={type} checked={form.loan_type === type} onChange={handleLoanTypeChange} />
                                         {' '}
-                                        {type === 'old' && tr('Cus Settle Loans', 'වෙළෙන්දාගේ ලාද පරණ නය')}
-                                        {type === 'today' && tr('Cus Loans', 'වෙළෙන්දාගේ අද දින නය ගැනීම')}
-                                        {type === 'farmer_old' && tr('Farmers Loans', 'ගොවියා ලාද පරණ නය')}
-                                        {type === 'farmer_today' && tr('Farmers Settle Loans', 'ගොවියා අද දින නය ගැනීම')}
-                                        {type === 'ingoing' && tr('Other income', 'වෙනත් ලාභීම/ආදායම්')}
-                                        {type === 'outgoing' && tr('Expenses', 'වි‍යදම්')}
-                                        {type === 'returns' && 'Returns'}
+                                        {typeLabel(type)}
                                     </label>
                                 ))}
                             </div>
@@ -546,14 +606,18 @@ const LoanManager = () => {
                     </form>
 
                     <h4 className="mt-4">
-                        {viewDate
-                            ? <>{tr('Loan Records of', 'ණය වාර්තා')} <span className="text-warning">{viewDate}</span></>
-                            : tr('Today\'s Loan Records', 'අදේණු ණය වාර්තා')}
+                        {tr('Loan Records', 'ණය වාර්තා')}
+                        {(fromDate || toDate) && (
+                            <span className="text-warning"> {(fromDate || toDate) === (toDate || fromDate) ? (fromDate || toDate) : `${fromDate} → ${toDate}`}</span>
+                        )}
+                        <span className="text-white-50 fs-6 ms-2">({loans.length})</span>
+                        {tableLoading && <span className="spinner-border spinner-border-sm ms-2" role="status" />}
                     </h4>
                     <div className="table-responsive">
                         <table className="table table-bordered table-sm mt-2 bg-white text-dark">
                             <thead>
                                 <tr className="text-center">
+                                    <th>{tr('Date', 'දිනය')}</th>
                                     <th>{tr('Description', 'විස්තරය')}</th>
                                     <th>{tr('Amount', 'මුදල')}</th>
                                     <th>{tr('Time', 'විලා')}</th>
@@ -566,19 +630,23 @@ const LoanManager = () => {
                                 {loans.length > 0 ? (
                                     loans.map(loan => (
                                         <tr key={loan.id}>
+                                            <td className="text-nowrap">{loan.date || '-'}</td>
                                             <td>{loan.description}</td>
                                             <td className="text-end">{loan.display_amount}</td>
                                             <td>{loan.customer_short_name}</td>
-                                            <td>{loan.loan_type}</td>
+                                            <td>{typeLabel(loan.loan_type)}</td>
                                             <td className="text-center">{loan.bill_no || '-'}</td>
-                                            <td className="text-center">
+                                            <td className="text-center text-nowrap">
+                                                {loan.loan_type === 'farmer_old' && (loan.supplier_code || loan.customer_short_name) && (
+                                                    <button className="btn btn-xs btn-success me-1" onClick={() => openSettle(loan)}>{tr('Settle', 'පියවන්න')}</button>
+                                                )}
                                                 <button className="btn btn-xs btn-warning me-1" onClick={() => handleEdit(loan)}>{tr('Edit', 'සංස්කරණය')}</button>
                                                 <button className="btn btn-xs btn-danger" onClick={() => handleDelete(loan.id)}>{tr('Delete', 'මකන්න')}</button>
                                             </td>
                                         </tr>
                                     ))
                                 ) : (
-                                    <tr><td colSpan="6" className="text-center">{viewDate ? tr(`No loan records found for ${viewDate}`, `${viewDate} සඳහා ණය වාර්තා කිසිවක් සොයාගත නොහැක`) : tr('No loan records found for today', 'අද සඳහා ණය වාර්තා කිසිවක් සොයාගත නොහැක')}</td></tr>
+                                    <tr><td colSpan="7" className="text-center">{(fromDate || toDate) ? tr('No loan records found in this date range', 'මෙම දින පරාසයේ ණය වාර්තා කිසිවක් සොයාගත නොහැක') : tr('No loan records found', 'ණය වාර්තා කිසිවක් සොයාගත නොහැක')}</td></tr>
                                 )}
                             </tbody>
                         </table>
@@ -588,6 +656,47 @@ const LoanManager = () => {
                                 📋 {tr('Detailed Loan Report', 'සවිස්තර ණය වාර්තාව')}
                             </button>
                         </div>
+                        {settle && (
+                            <div className="modal d-block" tabIndex="-1" style={{ background: 'rgba(0,0,0,0.6)' }}
+                                onClick={() => !settle.saving && setSettle(null)}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && !settle.saving) setSettle(null); }}>
+                                <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+                                    <form className="modal-content text-dark" onSubmit={submitSettle}>
+                                        <div className="modal-header bg-success text-white py-2">
+                                            <h5 className="modal-title">{tr('Settle farmer loan', 'ගොවි ණය පියවීම')} — {settle.code}</h5>
+                                            <button type="button" className="btn-close btn-close-white" disabled={settle.saving} onClick={() => setSettle(null)} />
+                                        </div>
+                                        <div className="modal-body">
+                                            <div className="small mb-2">
+                                                {tr('This loan', 'මෙම ණය')}: <b>{settle.loan.date}</b> · <b>Rs. {settle.loan.display_amount}</b>
+                                            </div>
+                                            <div className="mb-3">
+                                                {tr('Outstanding loan', 'ඉතිරි ණය')}:{' '}
+                                                <b className={settle.outstanding > 0 ? 'text-danger' : 'text-success'}>
+                                                    {settle.outstanding === null ? '…' : Number.isNaN(settle.outstanding) ? tr('could not load', 'ලබාගත නොහැක') : `Rs. ${money(settle.outstanding)}`}
+                                                </b>
+                                            </div>
+                                            <label className="form-label text-dark fw-bold" htmlFor="settleAmount">{tr('Amount to settle', 'පියවන මුදල')}</label>
+                                            <input id="settleAmount" type="number" step="0.01" min="0" autoFocus className="form-control mb-2"
+                                                value={settle.amount} onChange={(e) => setSettle(prev => ({ ...prev, amount: e.target.value, error: '' }))} />
+                                            <label className="form-label text-dark fw-bold" htmlFor="settleBill">{tr('Bill No', 'බිල් අං')}</label>
+                                            <input id="settleBill" type="text" className="form-control mb-2"
+                                                value={settle.bill_no} onChange={(e) => setSettle(prev => ({ ...prev, bill_no: e.target.value }))} />
+                                            <label className="form-label text-dark fw-bold" htmlFor="settleDesc">{tr('Description', 'විස්තරය')}</label>
+                                            <input id="settleDesc" type="text" className="form-control"
+                                                value={settle.description} onChange={(e) => setSettle(prev => ({ ...prev, description: e.target.value }))} />
+                                            {settle.error && <div className="text-danger fw-bold small mt-2">{settle.error}</div>}
+                                        </div>
+                                        <div className="modal-footer py-2">
+                                            <button type="button" className="btn btn-secondary btn-sm" disabled={settle.saving} onClick={() => setSettle(null)}>{tr('Cancel', 'අවලංගු කරන්න')}</button>
+                                            <button type="submit" className="btn btn-success btn-sm fw-bold" disabled={settle.saving}>
+                                                {settle.saving ? tr('Saving…', 'සුරකිමින්…') : tr('Settle', 'පියවන්න')}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        )}
                         <LoanDetailedReport isOpen={showDetailedReport} onClose={() => setShowDetailedReport(false)}
                             codeOptions={[...new Set([...customersRaw.map(c => c.short_name), ...suppliersRaw.map(s => s.code)].filter(Boolean).map(c => String(c).toUpperCase()))].sort()} />
                     </div>
