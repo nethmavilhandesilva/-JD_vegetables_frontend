@@ -114,7 +114,7 @@ export const supplierPackDetailsPage = (billLines, { supplier, billNo, date, wid
 
 
 // Page 2 of the supplier bill (pack sheet): only the weights of the records, one column per
-// item name and price per kg (the same item at another price starts its own column); an item with more weights than fit down the page carries on in the next column.
+// item name and price per kg (supplier price on a supplier bill; the same item at another price starts its own column); an item with more weights than fit down the page carries on in the next column.
 // Columns that would start too low on the paper go on another paper (its own heading, "1 / 2"),
 // except on roll paper (width in px / in), which has no page end. Printed when an item has more than one record. Page 1 stays the bill alone.
 const SHEET_BODY_MM = 104; // room under the heading of one quarter-A4 paper (105 x 148 mm)
@@ -130,7 +130,10 @@ export const supplierPackSheet = (records = [], { supplier, billNo, date, width 
     const columns = [];
     records.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach((r) => {
         const name = String(r.item_name || r.item_code || '').trim();
-        const price = parseFloat(r.price_per_kg ?? r.SupplierPricePerKg) || 0;
+        // Supplier records go by the supplier price (as the bill lines do), so sales of one
+        // item to different customers at different selling prices stay in one column.
+        // Customer bill records carry no SupplierPricePerKg and keep their selling price.
+        const price = parseFloat(r.SupplierPricePerKg ?? r.price_per_kg) || 0;
         const item = name.toUpperCase();
         let col = columns.find((c) => c.item === item && c.price === price);
         if (!col) { col = { name, item, price, weights: [] }; columns.push(col); }
