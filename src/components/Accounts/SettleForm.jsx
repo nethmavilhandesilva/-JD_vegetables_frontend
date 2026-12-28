@@ -6,7 +6,8 @@ import { tr } from '../../i18n/language';
 //  - side: 'customer' | 'supplier' (wording)
 //  - available: the customer's received amount / the supplier's paid amount not given to a bill yet
 //  - total: several bills are settled together (a part payment cannot change the balance then)
-//  - onSave({ amount: new cash, credit_used, date, note, closes, adjustment, full })
+//  - methods: ask how the new money came (cash / cheque / bank); cheque also asks its date
+//  - onSave({ amount: new cash, credit_used, date, note, closes, adjustment, full, payment_method, cheque_date })
 const money = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const cents = (v) => Math.round(v * 100) / 100;
 
@@ -32,7 +33,13 @@ const wording = (side) => (side === 'supplier' ? {
     partial: tr('Partial payment (keep as credit)', 'කොටස් ගෙවීම (ණය ලෙස තබන්න)'),
 });
 
-export default function SettleForm({ side = 'customer', balance: rawBalance, available = 0, total = false, busy = false, onSave, onCancel, onError }) {
+const METHODS = [
+    ['cash', tr('Cash', 'මුදල්')],
+    ['cheque', tr('Cheque', 'චෙක්පත')],
+    ['bank', tr('Bank', 'බැංකුව')],
+];
+
+export default function SettleForm({ side = 'customer', balance: rawBalance, available = 0, total = false, busy = false, methods = false, onSave, onCancel, onError }) {
     const text = wording(side);
     const balance = cents(rawBalance);
     const [form, setForm] = useState(() => {
@@ -42,6 +49,7 @@ export default function SettleForm({ side = 'customer', balance: rawBalance, ava
         return {
             useCredit: credit > 0, amount: String(cents(credit > 0 ? credit : balance)),
             date: new Date().toLocaleDateString('en-CA'), note: '', askPartial: false, newBalance: '',
+            method: 'cash', chequeDate: '',
         };
     });
     const set = (change) => setForm(f => ({ ...f, ...change }));
@@ -55,6 +63,7 @@ export default function SettleForm({ side = 'customer', balance: rawBalance, ava
         if (busy) return;
         if (!(typed > 0)) { onError(text.enter); return; }
         if (typed > balance + 0.009) { onError(tr(`The balance is only Rs. ${money(balance)}.`, `ශේෂය රු. ${money(balance)} පමණි.`)); return; }
+        if (methods && form.method === 'cheque' && cash > 0 && !form.chequeDate) { onError(tr('Enter the cheque date.', 'චෙක්පත් දිනය ඇතුළත් කරන්න.')); return; }
         const covers = typed >= balance - 0.009;
         const left = cents(balance - typed);
         if (!covers && !mode) { set({ askPartial: true, newBalance: String(left) }); return; }
@@ -67,7 +76,10 @@ export default function SettleForm({ side = 'customer', balance: rawBalance, ava
             if (wanted < 0.01) full = true;
             else adjustment = cents(left - wanted);
         }
-        onSave({ amount: cash, credit_used: creditUsed, date: form.date, note: form.note.trim() || null, closes: full, adjustment, full });
+        onSave({
+            amount: cash, credit_used: creditUsed, date: form.date, note: form.note.trim() || null, closes: full, adjustment, full,
+            ...(methods && cash > 0 ? { payment_method: form.method, ...(form.method === 'cheque' ? { cheque_date: form.chequeDate } : {}) } : {}),
+        });
     };
 
     return (
@@ -85,6 +97,22 @@ export default function SettleForm({ side = 'customer', balance: rawBalance, ava
                     </label>
                 )}
             </div>
+            {methods && (
+                // How the new money came; a cheque is also added to Accounts -> Cheques
+                <div className="w-100 d-flex flex-wrap align-items-center gap-3 small" role="radiogroup" aria-label={tr('Payment method', 'ගෙවීමේ ක්‍රමය')}>
+                    <span className="fw-bold">{tr('Paid by', 'ගෙවූ ක්‍රමය')}:</span>
+                    {METHODS.map(([value, label]) => (
+                        <label key={value} className="mb-0" style={{ cursor: 'pointer' }}>
+                            <input type="radio" name="settle-method" className="form-check-input me-1" value={value}
+                                checked={form.method === value} onChange={() => set({ method: value })} />
+                            {label}
+                        </label>
+                    ))}
+                    {form.method === 'cheque' && (cash > 0
+                        ? <span className="text-success fw-semibold">{tr(`A cheque of Rs. ${money(cash)} will be added to Cheques.`, `රු. ${money(cash)} චෙක්පතක් චෙක්පත් වෙත එක් වේ.`)}</span>
+                        : <span className="text-muted">{tr('No new money: no cheque is added.', 'නව මුදලක් නැත: චෙක්පතක් එක් නොවේ.')}</span>)}
+                </div>
+            )}
             <div>
                 <label className="small fw-bold d-block" htmlFor="settle-date">{text.date}</label>
                 <input id="settle-date" type="date" className="form-control form-control-sm" required value={form.date} onChange={e => set({ date: e.target.value })} />
@@ -93,6 +121,12 @@ export default function SettleForm({ side = 'customer', balance: rawBalance, ava
                 <label className="small fw-bold d-block" htmlFor="settle-amount">{form.useCredit ? text.amountFrom : text.amount}</label>
                 <input id="settle-amount" type="number" step="any" min="0" className="form-control form-control-sm" autoFocus value={form.amount} onChange={e => set({ amount: e.target.value, askPartial: false })} />
             </div>
+            {methods && form.method === 'cheque' && cash > 0 && (
+                <div>
+                    <label className="small fw-bold d-block" htmlFor="settle-cheque-date">{tr('Cheque date', 'චෙක්පත් දිනය')}</label>
+                    <input id="settle-cheque-date" type="date" className="form-control form-control-sm" required value={form.chequeDate} onChange={e => set({ chequeDate: e.target.value })} />
+                </div>
+            )}
             {form.useCredit && (
                 // Live: what is taken from the money not used yet, any new cash, and what is left
                 <div className="small align-self-center" aria-live="polite">

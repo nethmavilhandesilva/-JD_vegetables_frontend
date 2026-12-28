@@ -440,13 +440,18 @@ export default function AccountsModal({ isOpen, onClose }) {
                 bill_key: settleForm.key, bill_no: settleForm.billNo, bill_date: settleForm.date || null,
                 amount: p.amount, credit_used: p.credit_used, received_date: p.date, note: p.note, closes_bill: p.closes,
                 ...(p.adjustment ? { adjustment: p.adjustment } : {}),
+                ...(p.payment_method ? { payment_method: p.payment_method } : {}),
+                ...(p.cheque_date ? { cheque_date: p.cheque_date } : {}),
             });
+            const chequeText = p.payment_method === 'cheque'
+                ? ' ' + tr(`Cheque of Rs. ${money(p.amount)} added to Cheques.`, `රු. ${money(p.amount)} චෙක්පත චෙක්පත් වෙත එක් කරන ලදී.`)
+                : '';
             setSettleForm(null);
             setSettleMsg({
                 type: 'ok',
                 text: p.full
-                    ? tr('Bill settled: moved to Received.', 'බිල්පත පියවා ඇත: ලැබුණු ලැයිස්තුවට ගෙන යන ලදී.')
-                    : tr('Part payment saved.', 'කොටස් ගෙවීම සුරකින ලදී.'),
+                    ? tr('Bill settled: moved to Received.', 'බිල්පත පියවා ඇත: ලැබුණු ලැයිස්තුවට ගෙන යන ලදී.') + chequeText
+                    : tr('Part payment saved.', 'කොටස් ගෙවීම සුරකින ලදී.') + chequeText,
             });
             reloadCustomer();
         } catch (err) {
@@ -961,7 +966,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                                                     {settleForm?.key === b.settleKey && b.settleKey && (
                                                         <tr style={{ background: '#e8f5e9' }}>
                                                             <td colSpan={7}>
-                                                                <SettleForm key={settleForm.key} balance={settleForm.balance} available={availableCredit} busy={savingSettle}
+                                                                <SettleForm key={settleForm.key} methods balance={settleForm.balance} available={availableCredit} busy={savingSettle}
                                                                     onSave={saveSettlement} onCancel={() => setSettleForm(null)} onError={(text) => setSettleMsg({ type: 'error', text })} />
                                                             </td>
                                                         </tr>
