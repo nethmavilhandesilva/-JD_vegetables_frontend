@@ -421,11 +421,18 @@ export default function AccountsModal({ isOpen, onClose }) {
         saveLoan();
     };
 
+    // "N cheque(s) deleted from Cheques." after a delete that took cheques with it
+    const chequesDeletedText = (n) => (n > 0
+        ? ' ' + tr(`${n} cheque${n > 1 ? 's' : ''} deleted from Cheques.`, `චෙක්පත් ${n} ක් චෙක්පත් වෙතින් මකා දමන ලදී.`)
+        : '');
+
     const deleteLoan = async (l) => {
-        if (!window.confirm(tr(`Delete the loan of Rs. ${money(l.amount)} and its payments?`, `රු. ${money(l.amount)} ණය සහ එහි ගෙවීම් මකන්නද?`))) return;
+        if (!window.confirm(tr(`Delete the loan of Rs. ${money(l.amount)} and its payments? Cheques of these payments are deleted from Cheques too.`,
+            `රු. ${money(l.amount)} ණය සහ එහි ගෙවීම් මකන්නද? මෙම ගෙවීම්වල චෙක්පත්ද චෙක්පත් වෙතින් මැකේ.`))) return;
         try {
-            await api.delete(`/accounts/customer-loans/${l.id}`);
+            const { data } = await api.delete(`/accounts/customer-loans/${l.id}`);
             setSettleForm(null);
+            setSettleMsg({ type: 'ok', text: tr('Loan deleted.', 'ණය මකා දමන ලදී.') + chequesDeletedText(data?.cheques_deleted) });
             reloadCustomer();
         } catch (err) {
             setSettleMsg({ type: 'error', text: apiError(err, tr('Could not delete the loan.', 'ණය මැකිය නොහැක.')) });
@@ -505,17 +512,18 @@ export default function AccountsModal({ isOpen, onClose }) {
     // also belong to the supplier bills and reports, so they stay.
     const removeBill = async (b) => {
         if (savingSettle) return;
-        if (!window.confirm(tr(`Remove bill ${b.billNo} (Rs. ${money(b.balance)}) from the credit of ${selectedCode}? The sales records stay in the reports and supplier bills.`,
-            `${selectedCode} හි ණයෙන් බිල් ${b.billNo} (රු. ${money(b.balance)}) ඉවත් කරන්නද? විකුණුම් වාර්තා, වාර්තා සහ සැපයුම්කරු බිල්පත්වල පවතී.`))) return;
+        if (!window.confirm(tr(`Remove bill ${b.billNo} (Rs. ${money(b.balance)}) from the credit of ${selectedCode}? The sales records stay in the reports and supplier bills. Cheques received for this bill are deleted from Cheques.`,
+            `${selectedCode} හි ණයෙන් බිල් ${b.billNo} (රු. ${money(b.balance)}) ඉවත් කරන්නද? විකුණුම් වාර්තා, වාර්තා සහ සැපයුම්කරු බිල්පත්වල පවතී. මෙම බිල්පතට ලැබුණු චෙක්පත් චෙක්පත් වෙතින් මැකේ.`))) return;
         setSavingSettle(true);
         try {
-            await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
+            const { data } = await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
                 bill_key: b.settleKey, bill_no: b.billNo, bill_date: String(b.date || '').slice(0, 10) || null, note: 'Removed from credit',
                 amount: 0, adjustment: Math.round(b.balance * 100) / 100, received_date: new Date().toLocaleDateString('en-CA'), closes_bill: true,
+                remove_bill: true, // its cheque payments and their cheques are deleted too
             });
             setSettleForm(null);
             setBalanceEdit(null);
-            setSettleMsg({ type: 'ok', text: tr(`Bill ${b.billNo} removed from the credit of ${selectedCode}.`, `${selectedCode} හි ණයෙන් බිල් ${b.billNo} ඉවත් කරන ලදී.`) });
+            setSettleMsg({ type: 'ok', text: tr(`Bill ${b.billNo} removed from the credit of ${selectedCode}.`, `${selectedCode} හි ණයෙන් බිල් ${b.billNo} ඉවත් කරන ලදී.`) + chequesDeletedText(data?.cheques_deleted) });
             reloadCustomer();
         } catch (err) {
             setSettleMsg({ type: 'error', text: apiError(err, tr('Could not delete the record.', 'වාර්තාව මැකිය නොහැක.')) });
@@ -570,11 +578,14 @@ export default function AccountsModal({ isOpen, onClose }) {
     };
 
     const deleteSettlement = async (x) => {
+        const byCheque = !x.from_credit && /^Cheque \d{4}-\d{2}-\d{2}/.test(String(x.note || ''));
         if (!window.confirm(num(x.amount) > 0
-            ? tr(`Remove the payment of Rs. ${money(x.amount)}?`, `රු. ${money(x.amount)} ගෙවීම ඉවත් කරන්නද?`)
+            ? tr(`Remove the payment of Rs. ${money(x.amount)}?${byCheque ? ' Its cheque is deleted from Cheques too.' : ''}`,
+                `රු. ${money(x.amount)} ගෙවීම ඉවත් කරන්නද?${byCheque ? ' එහි චෙක්පතද චෙක්පත් වෙතින් මැකේ.' : ''}`)
             : tr('Remove this balance change?', 'මෙම ශේෂ වෙනස ඉවත් කරන්නද?'))) return;
         try {
-            await api.delete(`/accounts/customer-settlements/${x.id}`);
+            const { data } = await api.delete(`/accounts/customer-settlements/${x.id}`);
+            if (data?.cheques_deleted) setSettleMsg({ type: 'ok', text: tr('Payment removed.', 'ගෙවීම ඉවත් කරන ලදී.') + chequesDeletedText(data.cheques_deleted) });
             reloadCustomer();
         } catch (err) {
             setSettleMsg({ type: 'error', text: apiError(err, tr('Could not remove the payment.', 'ගෙවීම ඉවත් කළ නොහැක.')) });
