@@ -7,7 +7,7 @@ import { tr } from '../../i18n/language';
 //    earlier. Choosing a status (get cash / deposit to bank / given to) moves it to the Cheque List.
 //  - Cheque List: cheques with a status. A deposited or given cheque is clicked to mark it credited or
 //    returned; a given cheque keeps the person's name, so it shows both tags (Given to: X + Credited).
-//  Both tables: latest cheque date first.
+//  Cheques: oldest cheque date first (next to cash on top). Cheque List: latest cheque date first.
 // The customer code opens the cheque in the form to change its details or delete it.
 // Statuses (payment_option): cash, bank (deposited), given (+ given_to name), credited, returned.
 
@@ -120,9 +120,10 @@ export default function ChequesPanel() {
 
     useEffect(() => { load(); }, [load]);
 
-    // Latest cheque date first (then the newest entry)
+    // Cheques: oldest cheque date first (then the first entered); Cheque List: latest cheque date first
+    const byChequeDateAsc = (a, b) => String(a.cheque_date || '').localeCompare(String(b.cheque_date || '')) || (a.id || 0) - (b.id || 0);
     const byChequeDateDesc = (a, b) => String(b.cheque_date || '').localeCompare(String(a.cheque_date || '')) || (b.id || 0) - (a.id || 0);
-    const pending = useMemo(() => cheques.filter((c) => !c.payment_option).sort(byChequeDateDesc), [cheques]);
+    const pending = useMemo(() => cheques.filter((c) => !c.payment_option).sort(byChequeDateAsc), [cheques]);
     const listed = useMemo(() => cheques.filter((c) => c.payment_option).sort(byChequeDateDesc), [cheques]);
     const sumAmounts = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
     const pendingTotal = useMemo(() => sumAmounts(pending), [pending]);
