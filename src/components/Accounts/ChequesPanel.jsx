@@ -35,7 +35,7 @@ const statusText = (status) => ({
 const dueStyles = `
     .table tbody tr.chq-due > td { background-color: #2E8B57 !important; color: #fff !important; box-shadow: none !important; border-color: rgba(255,255,255,.25) !important; }
     .table tbody tr.chq-due > td .btn-link { color: #fff !important; }
-    .badge.chq-given { background-color: #6D3FB5 !important; color: #fff !important; }
+    .badge.chq-given { background-color: #B7EBD0 !important; color: #0B4F2E !important; border: 1px solid #6CC59A; }
 `;
 const statusBadge = { cash: 'bg-success', bank: 'bg-primary', given: 'chq-given', credited: 'bg-success', returned: 'bg-danger' };
 

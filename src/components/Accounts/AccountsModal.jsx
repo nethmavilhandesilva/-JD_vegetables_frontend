@@ -562,13 +562,18 @@ export default function AccountsModal({ isOpen, onClose }) {
         if (!receiptForm || savingSettle) return;
         const amount = Number(receiptForm.amount);
         if (!Number.isFinite(amount) || amount <= 0) { setSettleMsg({ type: 'error', text: tr('Enter the amount received.', 'ලැබුණු මුදල ඇතුළත් කරන්න.') }); return; }
+        const method = receiptForm.method || 'cash';
+        if (method === 'cheque' && !receiptForm.cheque_date) { setSettleMsg({ type: 'error', text: tr('Enter the cheque date.', 'චෙක්පත් දිනය ඇතුළත් කරන්න.') }); return; }
         setSavingSettle(true);
         try {
             await api.post(`/accounts/customers/${encodeURIComponent(selectedCode)}/settlements`, {
                 bill_key: null, amount, received_date: receiptForm.received_date, note: receiptForm.note.trim() || null,
+                // cash / cheque (also added to Accounts -> Cheques) / bank
+                payment_method: method, ...(method === 'cheque' ? { cheque_date: receiptForm.cheque_date } : {}),
             });
             setReceiptForm(null);
-            setSettleMsg({ type: 'ok', text: tr('Received amount saved. It is used first when you settle a bill.', 'ලැබුණු මුදල සුරකින ලදී. බිල්පතක් පියවන විට එය මුලින්ම භාවිත වේ.') });
+            setSettleMsg({ type: 'ok', text: tr('Received amount saved. It is used first when you settle a bill.', 'ලැබුණු මුදල සුරකින ලදී. බිල්පතක් පියවන විට එය මුලින්ම භාවිත වේ.')
+                + (method === 'cheque' ? ' ' + tr(`Cheque of Rs. ${money(amount)} added to Cheques.`, `රු. ${money(amount)} චෙක්පත චෙක්පත් වෙත එක් කරන ලදී.`) : '') });
             reloadCustomer();
         } catch (err) {
             setSettleMsg({ type: 'error', text: apiError(err, tr('Could not save the amount.', 'මුදල සුරැකීමට නොහැකි විය.')) });
@@ -824,7 +829,7 @@ export default function AccountsModal({ isOpen, onClose }) {
                                     </div>
                                     <div className="text-end"><div className="small text-muted">{tr('Still owed', 'තවම ගෙවිය යුතු')}</div><div className="fw-bold fs-4 text-danger">Rs. {money(Math.max(0, customerBills.reduce((s, b) => s + b.balance, 0) - availableCredit))}</div></div>
                                     <button type="button" className="btn btn-sm btn-outline-success fw-bold"
-                                        onClick={() => { setSettleMsg({ type: '', text: '' }); setReceiptForm({ amount: '', received_date: new Date().toISOString().slice(0, 10), note: '' }); }}>
+                                        onClick={() => { setSettleMsg({ type: '', text: '' }); setReceiptForm({ amount: '', received_date: new Date().toISOString().slice(0, 10), note: '', method: 'cash', cheque_date: '' }); }}>
                                         + {tr('Enter received amount', 'ලැබුණු මුදල ඇතුළත් කරන්න')}
                                     </button>
                                     {/* this page only: summary + the bills table */}
@@ -838,6 +843,18 @@ export default function AccountsModal({ isOpen, onClose }) {
 
                                 {receiptForm && (
                                     <form className="d-flex flex-wrap align-items-end gap-2 p-2 mb-3 rounded" style={{ background: '#e8f5e9' }} onSubmit={saveReceipt}>
+                                        {/* How the money came; a cheque is also added to Accounts -> Cheques */}
+                                        <div className="w-100 d-flex flex-wrap align-items-center gap-3 small" role="radiogroup" aria-label={tr('Payment method', 'ගෙවීමේ ක්‍රමය')}>
+                                            <span className="fw-bold">{tr('Paid by', 'ගෙවූ ක්‍රමය')}:</span>
+                                            {[['cash', tr('Cash', 'මුදල්')], ['cheque', tr('Cheque', 'චෙක්පත')], ['bank', tr('Bank', 'බැංකුව')]].map(([value, label]) => (
+                                                <label key={value} className="mb-0" style={{ cursor: 'pointer' }}>
+                                                    <input type="radio" name="receipt-method" className="form-check-input me-1" value={value}
+                                                        checked={(receiptForm.method || 'cash') === value} onChange={() => setReceiptForm(f => ({ ...f, method: value }))} />
+                                                    {label}
+                                                </label>
+                                            ))}
+                                            {receiptForm.method === 'cheque' && <span className="text-success fw-semibold">{tr('The cheque will be added to Cheques.', 'චෙක්පත චෙක්පත් වෙත එක් වේ.')}</span>}
+                                        </div>
                                         <div>
                                             <label className="small fw-bold d-block">{tr('Received date', 'ලැබුණු දිනය')}</label>
                                             <input type="date" className="form-control form-control-sm" required value={receiptForm.received_date} onChange={e => setReceiptForm(f => ({ ...f, received_date: e.target.value }))} />
@@ -846,6 +863,12 @@ export default function AccountsModal({ isOpen, onClose }) {
                                             <label className="small fw-bold d-block">{tr('Amount received', 'ලැබුණු මුදල')}</label>
                                             <input type="number" step="any" min="0" className="form-control form-control-sm" required autoFocus value={receiptForm.amount} onChange={e => setReceiptForm(f => ({ ...f, amount: e.target.value }))} />
                                         </div>
+                                        {receiptForm.method === 'cheque' && (
+                                            <div>
+                                                <label className="small fw-bold d-block" htmlFor="receipt-cheque-date">{tr('Cheque date', 'චෙක්පත් දිනය')}</label>
+                                                <input id="receipt-cheque-date" type="date" className="form-control form-control-sm" required value={receiptForm.cheque_date || ''} onChange={e => setReceiptForm(f => ({ ...f, cheque_date: e.target.value }))} />
+                                            </div>
+                                        )}
                                         <div style={{ flex: '1 1 160px' }}>
                                             <label className="small fw-bold d-block">{tr('Note', 'සටහන')}</label>
                                             <input className="form-control form-control-sm" value={receiptForm.note} onChange={e => setReceiptForm(f => ({ ...f, note: e.target.value }))} placeholder={tr('Optional (cash / cheque no)', 'විකල්ප (මුදල් / චෙක් අංකය)')} />
