@@ -1372,19 +1372,23 @@ const SupplierReport = () => {
 
     // 🚀 FIXED: Customizable width bill with center alignment and ultra-clear high-visibility styling
     // Supplier bill (A4 format): built in utils/supplierBillPrint.js, shared with the supplier report page
-    const getA4Content = useCallback((currentBillNo, billWidth = "101mm", topMargin = "13mm") => buildSupplierA4Bill(supplierDetails, {
+    // extra: { farmerLoanTotal, loanSettled } from the loan question before printing
+    const getA4Content = useCallback((currentBillNo, billWidth = "101mm", topMargin = "13mm", extra = {}) => buildSupplierA4Bill(supplierDetails, {
         selectedSupplier, currentBillNo, billWidth, topMargin, advanceAmount, hireAmount, payingAmount, farmerLoanTotal, isBulkPrintEnabled, printPackSheet,
-        printDate: billSaleDate,
+        printDate: billSaleDate, ...extra,
     }), [selectedSupplier, supplierDetails, advanceAmount, hireAmount, payingAmount, farmerLoanTotal, isBulkPrintEnabled, printPackSheet, billSaleDate]);
 
     // Supplier bill (thermal format): built in utils/supplierBillPrint.js
-    const getBillContent = useCallback((currentBillNo) => buildSupplierThermalBill(supplierDetails, {
+    const getBillContent = useCallback((currentBillNo, extra = {}) => buildSupplierThermalBill(supplierDetails, {
         selectedSupplier, currentBillNo, billSize, advanceAmount, hireAmount, payingAmount, farmerLoanTotal, isBulkPrintEnabled, printPackSheet,
-        printDate: billSaleDate,
+        printDate: billSaleDate, ...extra,
     }), [selectedSupplier, supplierDetails, billSize, advanceAmount, hireAmount, payingAmount, farmerLoanTotal, isBulkPrintEnabled, printPackSheet, billSaleDate]);
 
     // F4: open the app's own print window. Nothing is marked printed until Print is pressed.
-    const openPrintWindow = useCallback(() => {
+    // loanChoice (from the loan question): { loanTotal, showLoan, settle }. showLoan false = the
+    // loan is left off the bill; settle > 0 = that much of the loan is settled from this bill
+    // (deducted on the bill, saved on the Loan Management Board when Print is pressed).
+    const openPrintWindow = useCallback((loanChoice = null) => {
         if (!supplierDetails || supplierDetails.length === 0) return;
 
         // Pause auto-refresh while the print window is open
@@ -1397,8 +1401,13 @@ const SupplierReport = () => {
         const topMargin = "0mm";
 
         // Full print document for a bill number (the number of a new bill is only known after Print)
+        const loanSettle = loanChoice ? Math.max(0, Number(loanChoice.settle) || 0) : 0;
+        const extra = loanChoice ? {
+            farmerLoanTotal: loanChoice.showLoan ? Math.max(0, Math.round((loanChoice.loanTotal - loanSettle) * 100) / 100) : 0,
+            loanSettled: loanSettle,
+        } : {};
         const buildDocument = (billNo) => {
-            const content = isA4 ? getA4Content(billNo, "105mm", topMargin) : getBillContent(billNo);
+            const content = isA4 ? getA4Content(billNo, "105mm", topMargin, extra) : getBillContent(billNo, extra);
             return `
         <!DOCTYPE html>
         <html>
@@ -1464,6 +1473,8 @@ const SupplierReport = () => {
             hireAmount,
             supplierCode: selectedSupplier,
             isA4,
+            loanSettle,
+            loanSettleDone: false,
             busy: false,
             error: '',
         });
@@ -1479,7 +1490,7 @@ const SupplierReport = () => {
         try {
             const outstanding = await fetchFarmerLoanTotal(selectedSupplier);
             if (outstanding > 0.005) {
-                setLoanWarning({ code: selectedSupplier, amount: outstanding });
+                setLoanWarning({ code: selectedSupplier, amount: outstanding, settleOn: false, settle: outstanding.toFixed(2), error: '' });
                 return;
             }
         } finally {
@@ -1491,8 +1502,29 @@ const SupplierReport = () => {
     const renderLoanWarningModal = () => {
         if (!loanWarning) return null;
         const cancel = () => setLoanWarning(null);
-        const printAnyway = () => { setLoanWarning(null); openPrintWindow(); };
-        const amount = loanWarning.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const amount = fmt(loanWarning.amount);
+        const settleValue = parseFloat(loanWarning.settle);
+        const set = (patch) => setLoanWarning(prev => (prev ? { ...prev, ...patch, error: '' } : prev));
+        // Yes = the loan is shown on the bill, No = it is left off. Either way a settlement can be added.
+        const printWith = (showLoan) => {
+            let settle = 0;
+            if (loanWarning.settleOn) {
+                if (!(settleValue > 0)) {
+                    setLoanWarning(prev => ({ ...prev, error: tr('Enter the amount to settle.', 'පියවන මුදල ඇතුළත් කරන්න.') }));
+                    return;
+                }
+                if (settleValue > loanWarning.amount + 0.005) {
+                    setLoanWarning(prev => ({ ...prev, error: tr(`Only Rs. ${amount} of the loan is left.`, `ඉතිරි ණය රු. ${amount} පමණි.`) }));
+                    return;
+                }
+                settle = Math.round(settleValue * 100) / 100;
+            }
+            setLoanWarning(null);
+            openPrintWindow({ loanTotal: loanWarning.amount, showLoan, settle });
+        };
+        const left = loanWarning.settleOn && settleValue > 0 ? Math.max(0, loanWarning.amount - settleValue) : null;
+        const btn = { padding: '8px 14px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' };
         return (
             <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10001 }}
                 onClick={cancel}
@@ -1501,24 +1533,46 @@ const SupplierReport = () => {
                     if (e.key === 'Escape') cancel();
                 }}>
                 <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
-                    style={{ backgroundColor: '#fff', color: '#212529', borderRadius: '12px', width: '92%', maxWidth: '440px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)' }}>
+                    style={{ backgroundColor: '#fff', color: '#212529', borderRadius: '12px', width: '92%', maxWidth: '500px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)' }}>
                     <div style={{ backgroundColor: '#dc3545', color: '#fff', padding: '12px 16px', fontWeight: 'bold', fontSize: '16px' }}>
                         ⚠️ {tr('Supplier has a loan', 'සැපයුම්කරුට ණයක් ඇත')}
                     </div>
-                    <div style={{ padding: '18px 16px', fontSize: '15px', lineHeight: 1.5 }}>
+                    <div style={{ padding: '18px 16px 8px', fontSize: '15px', lineHeight: 1.5 }}>
                         {tr(
-                            <>Supplier <b>{loanWarning.code}</b> has a loan of <b>Rs. {amount}</b> on the Loan Management Board. Do you want to print the bill?</>,
-                            <>සැපයුම්කරු <b>{loanWarning.code}</b> හට ණය කළමනාකරණ පුවරුවේ <b>රු. {amount}</b> ක ණයක් ඇත. බිල්පත මුද්‍රණය කරන්නද?</>
+                            <>Supplier <b>{loanWarning.code}</b> has a loan of <b>Rs. {amount}</b> on the Loan Management Board. Show the loan on the bill?</>,
+                            <>සැපයුම්කරු <b>{loanWarning.code}</b> හට ණය කළමනාකරණ පුවරුවේ <b>රු. {amount}</b> ක ණයක් ඇත. ණය බිල්පතේ පෙන්වන්නද?</>
                         )}
                     </div>
-                    <div style={{ padding: '12px 16px', borderTop: '1px solid #ddd', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                        <button onClick={cancel}
-                            style={{ padding: '8px 18px', backgroundColor: '#6c757d', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+                    <div style={{ margin: '0 16px 12px', padding: '10px 12px', border: '1px solid #ced4da', borderRadius: '8px', backgroundColor: '#f8f9fa' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold', cursor: 'pointer', margin: 0 }}>
+                            <input type="checkbox" checked={loanWarning.settleOn} onChange={(e) => set({ settleOn: e.target.checked })} style={{ width: '18px', height: '18px' }} />
+                            {tr('Settle the loan with this bill', 'මෙම බිල්පතෙන් ණය පියවන්න')}
+                        </label>
+                        {loanWarning.settleOn && (
+                            <div style={{ marginTop: '10px' }}>
+                                <label style={{ fontSize: '14px', display: 'block', marginBottom: '4px' }}>{tr('Amount to settle (Rs.)', 'පියවන මුදල (රු.)')}</label>
+                                <input type="number" min="0" step="0.01" value={loanWarning.settle} autoFocus
+                                    onChange={(e) => set({ settle: e.target.value })}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); printWith(true); } }}
+                                    style={{ width: '100%', padding: '6px 10px', fontSize: '16px', border: '1px solid #adb5bd', borderRadius: '6px' }} />
+                                <div style={{ fontSize: '13px', marginTop: '6px', color: '#495057' }}>
+                                    {tr('Deducted from the bill and marked settled on the Loan Management Board when you press Print.',
+                                        'Print එබූ විට බිල්පතෙන් අඩු කර ණය කළමනාකරණ පුවරුවේ පියවූ ලෙස සටහන් වේ.')}
+                                    {left !== null && <> {tr('Loan left', 'ඉතිරි ණය')}: <b>Rs. {fmt(left)}</b></>}
+                                </div>
+                            </div>
+                        )}
+                        {loanWarning.error && <div style={{ color: '#b02a37', fontWeight: 'bold', marginTop: '8px' }}>{loanWarning.error}</div>}
+                    </div>
+                    <div style={{ padding: '12px 16px', borderTop: '1px solid #ddd', display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                        <button onClick={cancel} style={{ ...btn, backgroundColor: '#6c757d', color: 'white' }}>
                             {tr('Cancel', 'අවලංගු කරන්න')}
                         </button>
-                        <button autoFocus onClick={printAnyway}
-                            style={{ padding: '8px 18px', backgroundColor: '#ffc107', color: '#343a40', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
-                            🖨️ {tr('Print bill', 'බිල්පත මුද්‍රණය')}
+                        <button onClick={() => printWith(false)} style={{ ...btn, backgroundColor: '#343a40', color: 'white' }}>
+                            ✕ {tr('No – print without loan', 'නැත – ණය නොමැතිව')}
+                        </button>
+                        <button autoFocus={!loanWarning.settleOn} onClick={() => printWith(true)} style={{ ...btn, backgroundColor: '#ffc107', color: '#343a40' }}>
+                            ✓ {tr('Yes – print with loan', 'ඔව් – ණය සමඟ')}
                         </button>
                     </div>
                 </div>
@@ -1539,6 +1593,18 @@ const SupplierReport = () => {
 
         setPrintJob(prev => (prev ? { ...prev, busy: true, error: '' } : prev));
         let finalBillNo = job.billNo;
+
+        // Loan settled from this bill: saved on the farmer's loan records (Loan Management Board)
+        if (job.loanSettle > 0 && !job.loanSettleDone) {
+            try {
+                await api.post(`/farmers/${encodeURIComponent(job.supplierCode)}/settle-loans`, { amount: job.loanSettle });
+                setPrintJob(prev => (prev ? { ...prev, loanSettleDone: true } : prev));
+            } catch (err) {
+                console.error('Loan Settle Error:', err);
+                setPrintJob(prev => (prev ? { ...prev, busy: false, error: `Loan could not be settled: ${extractApiErrorMessage(err, 'Unknown error')}` } : prev));
+                return;
+            }
+        }
 
         if (job.isUnprinted) {
             try {

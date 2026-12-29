@@ -227,13 +227,15 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
     printDate = null, // date printed on the bill (default the working date), e.g. the sale date of an old bill
     printPackSheet = false, // page 2 (pack weights in columns) only when asked for
     deductions = 0, deductionNote = '', // other deductions (New Supplier Bills); 0 = no line
+    loanSettled = 0, // farmer loan settled from this bill (deducted); farmerLoanTotal is then the loan left
 } = {}) => {
     const { totalsupplierSales, totalCustomerPackCost } = supplierBillTotals(supplierDetails);
         const date = billDate(printDate || undefined);
         const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
         const paidAmountValue = parseFloat(payingAmount) || 0;
         const deductionValue = parseFloat(deductions) || 0;
-        const netPayable = totalsupplierSales - advanceAmount - hireAmount - paidAmountValue - deductionValue + totalCustomerPackCost;
+        const loanSettledValue = parseFloat(loanSettled) || 0;
+        const netPayable = totalsupplierSales - advanceAmount - hireAmount - paidAmountValue - deductionValue - loanSettledValue + totalCustomerPackCost;
 
         // Format numbers WITHOUT unnecessary decimal places
         const formatNumber = (num) => {
@@ -421,11 +423,12 @@ export const buildSupplierA4Bill = (supplierDetails = [], {
                 </div>
                 ${deductionValue > 0 ? `<div class="total-row"><span>${tr('Deductions', 'අඩු කිරීම්')}${deductionNote ? ` (${deductionNote})` : ''}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(deductionValue)}</span></div>` : ''}
                 ${grandPaidAmount > 0 ? `<div class="total-row"><span>${tr('Paid Amount', 'ගෙවූ මුදල')}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(grandPaidAmount)}</span></div>` : ''}
+                ${loanSettledValue > 0 ? `<div class="total-row"><span>${tr('Loan Settled', 'ණය පියවීම')}:</span><span>${tr('Rs.', 'රු.')} -${formatNumber(loanSettledValue)}</span></div>` : ''}
                 <div class="net-total">
                     <span>${tr('Amount Payable', 'ගෙවිය යුතු මුදල')}:</span>
                     <span>${tr('Rs.', 'රු.')} ${formatNumber(grandNetPayable)}</span>
                 </div>
-                ${farmerLoanTotal !== 0 ? `<div class="total-row"><span>${tr('Previous Loan', 'පෙර ණය')}:</span><span>${tr('Rs.', 'රු.')} ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>` : ''}
+                ${farmerLoanTotal !== 0 ? `<div class="total-row"><span>${loanSettledValue > 0 ? tr('Loan Balance', 'ඉතිරි ණය') : tr('Previous Loan', 'පෙර ණය')}:</span><span>${tr('Rs.', 'රු.')} ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>` : ''}
             </div>
             
             <div class="footer">
@@ -651,6 +654,7 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
     printDate = null, // date printed on the bill (default the working date), e.g. the sale date of an old bill
     printPackSheet = false, // page 2 (pack weights in columns) only when asked for
     deductions = 0, deductionNote = '', // other deductions (New Supplier Bills); 0 = no line
+    loanSettled = 0, // farmer loan settled from this bill (deducted); farmerLoanTotal is then the loan left
 } = {}) => {
     const { totalsupplierSales, totalPacksSum, totalCustomerPackCost, itemSummaryData } = supplierBillTotals(supplierDetails);
         const date = billDate(printDate || undefined);
@@ -716,7 +720,8 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
         // We subtract both Advance and any current payment made
         // Bag cost (Kuliya) is added to what the supplier is paid
         const deductionValue = parseFloat(deductions) || 0;
-        const netPayable = totalsupplierSales - advanceAmount - hireAmount - paidAmountValue - deductionValue + totalCustomerPackCost + totalKuliya(supplierDetails);
+        const loanSettledValue = parseFloat(loanSettled) || 0;
+        const netPayable = totalsupplierSales - advanceAmount - hireAmount - paidAmountValue - deductionValue - loanSettledValue + totalCustomerPackCost + totalKuliya(supplierDetails);
 
         return `
 <!DOCTYPE html>
@@ -826,6 +831,12 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
           <td style="text-align:right; padding-top:5px; color:#000;">- ${deductionValue.toFixed(2)}</td>
         </tr>` : ''}
 
+        ${loanSettledValue > 0 ? `
+        <tr style="font-size:18px;">
+          <td style="font-size:15px; padding-top:5px;">${tr('Loan Settled', 'ණය පියවීම')}</td>
+          <td style="text-align:right; padding-top:5px; color:#000;">- ${loanSettledValue.toFixed(2)}</td>
+        </tr>` : ''}
+
         <tr style="font-weight:900;">
           <td style="font-size:18px; padding-top:10px;">${tr('Net Remaining Balance', 'ශුද්ධ ඉතිරි ශේෂය')}:</td>
           <td style="text-align:right; padding-top:10px;">
@@ -836,7 +847,7 @@ export const buildSupplierThermalBill = (supplierDetails = [], {
         </tr>
         ${farmerLoanTotal !== 0 ? `
         <tr>
-          <td style="font-size:18px; padding-top:10px;">${tr('Previous Loan', 'පෙර ණය')}:</td>
+          <td style="font-size:18px; padding-top:10px;">${loanSettledValue > 0 ? tr('Loan Balance', 'ඉතිරි ණය') : tr('Previous Loan', 'පෙර ණය')}:</td>
           <td style="text-align:right; font-size:20px; padding-top:10px;">
             Rs. ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </td>
