@@ -40,6 +40,7 @@ import SupplierFinalReport from './components/Reports/SupplierFullReport';
 import NewSupplierBillDashboard from './components/NewSupplierBills/NewSupplierBillDashboard';
 import ManualLoansPage from './components/Accounts/ManualLoansPage';
 import StockManagementPage from './components/StockManagement/StockManagementPage';
+import StockBalancesPage from './components/StockManagement/StockBalancesPage';
 import { APP_BASE } from './config/paths';
 
 // Import Layout
@@ -313,6 +314,23 @@ export default function App() {
                                 setPrintMode={setPrintMode}
                             >
                                 <StockManagementPage />
+                            </Layout>
+                        </ProtectedRoute>
+                    }
+                />
+
+                {/* STOCK BALANCES (bottom bar): the remaining stock, sold in another shop */}
+                <Route
+                    path="/stock-balances"
+                    element={
+                        <ProtectedRoute>
+                            <Layout 
+                                billSize={billSize} 
+                                handleBillSizeChange={handleBillSizeChange}
+                                printMode={printMode}
+                                setPrintMode={setPrintMode}
+                            >
+                                <StockBalancesPage />
                             </Layout>
                         </ProtectedRoute>
                     }

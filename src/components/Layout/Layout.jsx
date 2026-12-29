@@ -356,6 +356,13 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                         >
                             {tr('Stock Management', 'තොග කළමනාකරණය')}
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/stock-balances')}
+                            style={navTextBtn}
+                        >
+                            {tr('Stock Balances', 'තොග ශේෂ')}
+                        </button>
                     </div>
                 </nav>
             )}
