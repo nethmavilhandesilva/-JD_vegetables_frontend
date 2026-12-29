@@ -4,35 +4,63 @@ import { tr } from '../../i18n/language';
 
 // Stock Balances (bottom bar, next to Stock Management).
 // The supplier + item rows of Stock Management with stock left over (Balance = BP − SP above 0),
-// to manage the balance that is sold in another shop: Shop Name, Bill Received Name and
-// Supplier Gave are typed here and saved for the period shown (today, or that From - To range).
+// to manage the balance that is sold in other shops. A balance can be split between shops
+// (e.g. 4: 2 to one shop, 2 to another): each part has a quantity, the shop, who received the bill
+// and what the supplier gave. Saved for the period shown (today, or that From - To range).
 
 const short = (v) => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const round2 = (v) => Math.round(v * 100) / 100;
 const rowKey = (r) => `${r.supplier_code}|${r.item_code}`;
-const FIELDS = ['shop_name', 'bill_received_name', 'supplier_gave'];
+const TEXT_FIELDS = ['shop_name', 'bill_received_name', 'supplier_gave'];
+const FIELDS = ['quantity', ...TEXT_FIELDS];
 const apiError = (err) => {
     const errors = err?.response?.data?.errors;
     if (errors) return Object.values(errors).flat().join(' ');
     return err?.response?.data?.message || tr('Something went wrong. Please try again.', 'දෝෂයක් සිදු විය. නැවත උත්සාහ කරන්න.');
 };
+const label = (f) => ({
+    quantity: tr('Quantity', 'ප්‍රමාණය'),
+    shop_name: tr('Shop Name', 'කඩයේ නම'),
+    bill_received_name: tr('Bill Received Name', 'බිල්පත ලැබූ නම'),
+    supplier_gave: tr('Supplier Gave', 'සැපයුම්කරු දුන්'),
+}[f]);
+
+// A part as typed (all text). id = null: not saved yet.
+let tempSeq = 0;
+const partFrom = (a) => ({ id: a.id, tmp: `p${a.id}`, quantity: a.quantity == null ? '' : String(a.quantity), shop_name: a.shop_name ?? '', bill_received_name: a.bill_received_name ?? '', supplier_gave: a.supplier_gave ?? '' });
+const newPart = (quantity) => ({ id: null, tmp: `n${++tempSeq}`, quantity: quantity > 0 ? String(round2(quantity)) : '', shop_name: '', bill_received_name: '', supplier_gave: '' });
+const clean = (p) => ({
+    quantity: String(p.quantity ?? '').trim() === '' ? null : round2(Number(p.quantity)),
+    ...Object.fromEntries(TEXT_FIELDS.map(f => [f, String(p[f] ?? '').trim()])),
+});
 
 const styles = `
     body:has(.stock-bal) { display:block !important; }
     body:has(.stock-bal) #root, body:has(.stock-bal) .layout-main { width:100% !important; max-width:none !important; }
-    .stock-bal { width:100%; max-width:1400px; margin:0 auto; text-align:left; padding-bottom:70px; }
+    .stock-bal { width:100%; max-width:1500px; margin:0 auto; text-align:left; padding-bottom:70px; }
     .stock-bal .sb-card { background:var(--bg-card, #175E85); border:1px solid var(--border-subtle, rgba(144,224,239,.22)); border-radius:14px; padding:16px; margin-bottom:16px; box-shadow:var(--shadow-card); color:var(--text-primary, #F2FAFD); }
     .stock-bal .sb-label { display:block; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--text-secondary, #CBE6F4); margin-bottom:5px; }
     .stock-bal table { width:100%; border-collapse:collapse; }
     .stock-bal thead th { background:var(--bg-table-head, #114B6B) !important; color:var(--text-primary, #F2FAFD) !important; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:10px; white-space:nowrap; }
-    .stock-bal tbody td { color:#0A2E44 !important; font-weight:700; padding:7px 10px; border-bottom:1px solid rgba(17,75,107,.12); vertical-align:middle; background:var(--bg-table-row-odd, #DCEFF8); }
-    .stock-bal tbody tr:nth-child(even) td { background:var(--bg-table-row-even, #CEE6F3); }
+    .stock-bal tbody td { color:#0A2E44 !important; font-weight:700; padding:6px 10px; border-bottom:1px solid rgba(17,75,107,.12); vertical-align:middle; background:var(--bg-table-row-odd, #DCEFF8); }
+    .stock-bal tbody.sb-alt td { background:var(--bg-table-row-even, #CEE6F3); }
+    .stock-bal tbody tr.sb-first td { border-top:2px solid #7FB3CC; }
     .stock-bal tfoot td { font-weight:800; padding:9px 10px; background:var(--bg-table-head, #114B6B); color:var(--text-primary, #F2FAFD); }
     .stock-bal th + th, .stock-bal td + td { border-left:1px solid rgba(17,75,107,.15); }
     .stock-bal .num { text-align:right; font-family:'JetBrains Mono', ui-monospace, monospace; white-space:nowrap; }
-    .stock-bal .sb-in { width:100%; min-width:130px; height:32px; border-radius:8px; border:1px solid #9CC9DD; background:#fff !important; color:#08273A !important; font-weight:700; padding:0 8px; }
+    .stock-bal .sb-in { width:100%; min-width:120px; height:32px; border-radius:8px; border:1px solid #9CC9DD; background:#fff !important; color:#08273A !important; font-weight:700; padding:0 8px; }
+    .stock-bal .sb-in.sb-qty { min-width:80px; width:90px; text-align:right; font-family:'JetBrains Mono', ui-monospace, monospace; }
     .stock-bal .sb-in:focus { outline:none; border-color:#0096C7; box-shadow:0 0 0 3px rgba(0,150,199,.3); }
     .stock-bal .sb-in.sb-saved { border-color:#15803D; box-shadow:0 0 0 2px rgba(21,128,61,.25); }
+    .stock-bal .sb-in.sb-draft { border-style:dashed; }
     .stock-bal .sb-item { font-size:12px; font-weight:600; color:#2F5C75 !important; margin-left:6px; }
+    .stock-bal .sb-left { display:block; font-size:11px; font-weight:800; margin-top:3px; white-space:nowrap; }
+    .stock-bal .sb-left.ok { color:#15803D !important; }
+    .stock-bal .sb-left.open { color:#B45309 !important; }
+    .stock-bal .sb-left.over { color:#C0392B !important; }
+    .stock-bal .sb-x { border:0; background:transparent; color:#C0392B; font-weight:800; font-size:16px; line-height:1; padding:4px 6px; border-radius:6px; }
+    .stock-bal .sb-x:hover { background:rgba(192,57,43,.12); }
+    .stock-bal .sb-addpart { margin-top:6px; font-size:11px; font-weight:800; padding:2px 8px; }
     .stock-bal .sb-table { padding:0; overflow-x:auto; }
 `;
 
@@ -42,17 +70,15 @@ export default function StockBalancesPage() {
     const [period, setPeriod] = useState(null); // { from, to, range }
     const [rows, setRows] = useState([]);
     const [canSave, setCanSave] = useState(true);
-    const [inputs, setInputs] = useState({}); // key -> { shop_name, bill_received_name, supplier_gave } as typed
+    const [parts, setParts] = useState({}); // row key -> [part as typed]
     const [loading, setLoading] = useState(true);
-    const [savingKey, setSavingKey] = useState(null);
-    const [savedKey, setSavedKey] = useState(null); // flashes green after a save
+    const [busy, setBusy] = useState(null); // part tmp id while saving / deleting
+    const [savedTmp, setSavedTmp] = useState(null); // flashes green after a save
     const [msg, setMsg] = useState(null); // { ok, text }
     const [search, setSearch] = useState('');
-    const rangeRef = useRef(null);
-    const saving = useRef({}); // key -> JSON of the values being / last saved (no double save on Enter + leaving the box)
+    const lastSaved = useRef({}); // part tmp -> JSON of the values sent (no double save on Enter + leaving the box)
 
     const load = useCallback(async (range) => {
-        rangeRef.current = range;
         setLoading(true);
         setMsg(null);
         try {
@@ -61,7 +87,12 @@ export default function StockBalancesPage() {
             setRows(list);
             setCanSave(data.can_save !== false);
             setPeriod({ from: data.from, to: data.to, range: data.range });
-            setInputs(Object.fromEntries(list.map(r => [rowKey(r), Object.fromEntries(FIELDS.map(f => [f, r[f] ?? '']))])));
+            // No part saved yet: one line ready with the whole balance
+            setParts(Object.fromEntries(list.map(r => {
+                const saved = (r.allocations || []).map(partFrom);
+                return [rowKey(r), saved.length ? saved : [newPart(r.quantity)]];
+            })));
+            lastSaved.current = {};
         } catch (err) {
             setMsg({ ok: false, text: apiError(err) });
         } finally {
@@ -77,51 +108,100 @@ export default function StockBalancesPage() {
     };
     const showToday = () => { setFrom(''); setTo(''); load(null); };
 
+    // Given so far: saved lines, and new lines once something is typed in them (not the ready, empty line)
+    const counts = (p) => p.id || TEXT_FIELDS.some(f => String(p[f] ?? '').trim());
+    const typedTotal = (k) => round2((parts[k] || []).filter(counts).reduce((s, p) => s + (Number(p.quantity) || 0), 0));
+
     const shown = useMemo(() => {
         const q = search.trim().toUpperCase();
         if (!q) return rows;
-        return rows.filter(r => [r.supplier_code, r.item_code, r.item_name, ...FIELDS.map(f => inputs[rowKey(r)]?.[f])]
+        return rows.filter(r => [r.supplier_code, r.item_code, r.item_name, ...(parts[rowKey(r)] || []).flatMap(p => TEXT_FIELDS.map(f => p[f]))]
             .some(v => String(v ?? '').toUpperCase().includes(q)));
-    }, [rows, search, inputs]);
-    const totalQty = useMemo(() => shown.reduce((s, r) => s + (Number(r.quantity) || 0), 0), [shown]);
+    }, [rows, search, parts]);
+    const totalBalance = useMemo(() => shown.reduce((s, r) => s + (Number(r.quantity) || 0), 0), [shown]);
 
-    const setField = (k, field, value) => setInputs(prev => ({ ...prev, [k]: { ...prev[k], [field]: value } }));
+    const setField = (k, tmp, field, value) => setParts(prev => ({
+        ...prev, [k]: prev[k].map(p => (p.tmp === tmp ? { ...p, [field]: value } : p)),
+    }));
+    const replacePart = (k, tmp, next) => setParts(prev => ({ ...prev, [k]: prev[k].map(p => (p.tmp === tmp ? next : p)) }));
 
-    // Saves the three fields of a row when one of them changed (Enter or leaving the box)
-    const saveRow = async (r) => {
+    // Saves one part (Enter or leaving the box). A new line is saved once something is typed in it.
+    const savePart = async (r, part) => {
         const k = rowKey(r);
-        const typed = inputs[k] || {};
-        const values = Object.fromEntries(FIELDS.map(f => [f, String(typed[f] ?? '').trim()]));
-        const changed = FIELDS.some(f => values[f] !== String(r[f] ?? '').trim());
+        const values = clean(part);
+        if (values.quantity !== null && !(values.quantity > 0)) { setMsg({ ok: false, text: tr('Enter a quantity above 0.', '0 ට වැඩි ප්‍රමාණයක් ඇතුළත් කරන්න.') }); return; }
+        const savedPart = part.id ? (r.allocations || []).find(a => a.id === part.id) : null;
         const sig = JSON.stringify(values);
-        if (!changed || saving.current[k] === sig) return;
+        if (part.id) {
+            const before = JSON.stringify(clean(partFrom(savedPart || {})));
+            if (sig === before || lastSaved.current[part.tmp] === sig) return;
+        } else {
+            if (!TEXT_FIELDS.some(f => values[f])) return; // only the prefilled quantity: nothing to save yet
+            if (lastSaved.current[part.tmp] === sig) return;
+        }
         if (!canSave) {
-            setMsg({ ok: false, text: tr('Import database/sql/2026_12_29_stock_balances_shop_columns.sql first.', 'පළමුව database/sql/2026_12_29_stock_balances_shop_columns.sql ආයාත කරන්න.') });
+            setMsg({ ok: false, text: tr('Import database/sql/2026_12_29_stock_balance_allocations.sql first.', 'පළමුව database/sql/2026_12_29_stock_balance_allocations.sql ආයාත කරන්න.') });
             return;
         }
-        saving.current[k] = sig;
-        setSavingKey(k);
+        lastSaved.current[part.tmp] = sig;
+        setBusy(part.tmp);
         setMsg(null);
         try {
-            const body = { supplier_code: r.supplier_code, item_code: r.item_code, ...values };
-            if (period?.range) { body.from = period.from; body.to = period.to; }
-            await api.put('/stock-balances', body);
-            setRows(list => list.map(x => (rowKey(x) === k ? { ...x, ...Object.fromEntries(FIELDS.map(f => [f, values[f] || null])) } : x)));
-            setSavedKey(k);
-            setTimeout(() => setSavedKey(s => (s === k ? null : s)), 1200);
+            let data;
+            if (part.id) {
+                ({ data } = await api.put(`/stock-balances/allocations/${part.id}`, values));
+            } else {
+                const body = { supplier_code: r.supplier_code, item_code: r.item_code, ...values };
+                if (period?.range) { body.from = period.from; body.to = period.to; }
+                ({ data } = await api.post('/stock-balances/allocations', body));
+            }
+            // Keep what is typed on screen; remember the saved values on the row
+            setRows(list => list.map(x => (rowKey(x) === k
+                ? { ...x, allocations: [...(x.allocations || []).filter(a => a.id !== data.id), data] }
+                : x)));
+            if (!part.id) replacePart(k, part.tmp, { ...part, id: data.id });
+            setSavedTmp(part.tmp);
+            setTimeout(() => setSavedTmp(s => (s === part.tmp ? null : s)), 1200);
         } catch (err) {
-            delete saving.current[k]; // can be tried again
+            delete lastSaved.current[part.tmp]; // can be tried again
             setMsg({ ok: false, text: apiError(err) });
         } finally {
-            setSavingKey(s => (s === k ? null : s));
+            setBusy(b => (b === part.tmp ? null : b));
         }
     };
 
-    // Enter: save and move to the next box (along the row, then the next row)
-    const onKey = (e, r) => {
+    // + Shop: another line for the same balance, with what is left
+    const addPart = (r) => {
+        const k = rowKey(r);
+        setParts(prev => ({ ...prev, [k]: [...(prev[k] || []), newPart(round2((Number(r.quantity) || 0) - typedTotal(k)))] }));
+    };
+
+    const removePart = async (r, part) => {
+        const k = rowKey(r);
+        const keepOne = (list) => (list.length ? list : [newPart(r.quantity)]);
+        if (!part.id) {
+            setParts(prev => ({ ...prev, [k]: keepOne(prev[k].filter(p => p.tmp !== part.tmp)) }));
+            return;
+        }
+        const who = part.shop_name || tr('this shop', 'මෙම කඩය');
+        if (!window.confirm(tr(`Remove ${short(part.quantity)} for ${who}?`, `${who} සඳහා ${short(part.quantity)} ඉවත් කරන්නද?`))) return;
+        setBusy(part.tmp);
+        try {
+            await api.delete(`/stock-balances/allocations/${part.id}`);
+            setRows(list => list.map(x => (rowKey(x) === k ? { ...x, allocations: (x.allocations || []).filter(a => a.id !== part.id) } : x)));
+            setParts(prev => ({ ...prev, [k]: keepOne(prev[k].filter(p => p.tmp !== part.tmp)) }));
+        } catch (err) {
+            setMsg({ ok: false, text: apiError(err) });
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    // Enter: save and move to the next box
+    const onKey = (e, r, part) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        saveRow(r);
+        savePart(r, part);
         const boxes = Array.from(document.querySelectorAll('.stock-bal .sb-in'));
         const next = boxes[boxes.indexOf(e.target) + 1];
         if (next) next.focus();
@@ -159,12 +239,12 @@ export default function StockBalancesPage() {
                         <input id="sb-q" className="form-control form-control-sm" placeholder={tr('Supplier / item / shop / name', 'සැපයුම්කරු / අයිතමය / කඩය / නම')}
                             value={search} onChange={e => setSearch(e.target.value)} />
                     </div>
-                    <div className="ms-auto" style={{ fontSize: 12, color: '#98C7DF', maxWidth: 460 }}>
-                        {tr('Quantity = the Balance on Stock Management (BP − SP), only where stock is left. Type the shop, who received the bill and what the supplier gave; Enter or leaving the box saves it.',
-                            'ප්‍රමාණය = තොග කළමනාකරණයේ ශේෂය (BP − SP), තොග ඉතිරි ඇති ඒවා පමණි. කඩය, බිල්පත ලැබූ අය සහ සැපයුම්කරු දුන් දේ ටයිප් කරන්න; Enter හෝ කොටුවෙන් ඉවත් වීම සුරකියි.')}
+                    <div className="ms-auto" style={{ fontSize: 12, color: '#98C7DF', maxWidth: 520 }}>
+                        {tr('Balance = the Balance on Stock Management (BP − SP), only where stock is left. Split it between shops with + Shop (e.g. 2 to one shop, 2 to another). Enter or leaving a box saves it.',
+                            'ශේෂය = තොග කළමනාකරණයේ ශේෂය (BP − SP), තොග ඉතිරි ඇති ඒවා පමණි. + කඩය මගින් එය කඩ අතර බෙදන්න (උදා: 2 එක් කඩයකට, 2 තවත් කඩයකට). Enter හෝ කොටුවෙන් ඉවත් වීම සුරකියි.')}
                     </div>
                 </div>
-                {!canSave && <div className="alert alert-warning py-2 mt-3 mb-0">{tr('To save Shop Name, Bill Received Name and Supplier Gave, import database/sql/2026_12_29_stock_balances_shop_columns.sql first.', 'කඩයේ නම, බිල්පත ලැබූ නම සහ සැපයුම්කරු දුන් දේ සුරැකීමට පළමුව database/sql/2026_12_29_stock_balances_shop_columns.sql ආයාත කරන්න.')}</div>}
+                {!canSave && <div className="alert alert-warning py-2 mt-3 mb-0">{tr('To save the shops, import database/sql/2026_12_29_stock_balance_allocations.sql first.', 'කඩ සුරැකීමට පළමුව database/sql/2026_12_29_stock_balance_allocations.sql ආයාත කරන්න.')}</div>}
                 {msg && <div className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
             </div>
 
@@ -174,44 +254,75 @@ export default function StockBalancesPage() {
                         <tr>
                             <th>{tr('Supplier Code', 'සැපයුම්කරු කේතය')}</th>
                             <th>{tr('Item Code', 'අයිතම කේතය')}</th>
+                            <th className="num">{tr('Balance', 'ශේෂය')}</th>
                             <th className="num">{tr('Quantity', 'ප්‍රමාණය')}</th>
                             <th>{tr('Shop Name', 'කඩයේ නම')}</th>
                             <th>{tr('Bill Received Name', 'බිල්පත ලැබූ නම')}</th>
                             <th>{tr('Supplier Gave', 'සැපයුම්කරු දුන්')}</th>
+                            <th aria-label={tr('Remove', 'ඉවත් කරන්න')}></th>
                         </tr>
                     </thead>
-                    <tbody>
-                        {loading && <tr><td colSpan={6} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr>}
-                        {!loading && shown.length === 0 && (
-                            <tr><td colSpan={6} className="text-center py-4">{tr('No stock balances for this period.', 'මෙම කාලය සඳහා තොග ශේෂ නැත.')}</td></tr>
-                        )}
-                        {!loading && shown.map(r => {
-                            const k = rowKey(r);
-                            return (
-                                <tr key={k}>
-                                    <td>{r.supplier_code}</td>
-                                    <td>{r.item_code}{r.item_name && <span className="sb-item">{r.item_name}</span>}</td>
-                                    <td className="num">{short(r.quantity)}{savingKey === k && <span className="sb-item">…</span>}</td>
-                                    {FIELDS.map(f => (
-                                        <td key={f}>
-                                            <input className={`sb-in${savedKey === k ? ' sb-saved' : ''}`} maxLength={150} autoComplete="off"
-                                                aria-label={`${{ shop_name: tr('Shop Name', 'කඩයේ නම'), bill_received_name: tr('Bill Received Name', 'බිල්පත ලැබූ නම'), supplier_gave: tr('Supplier Gave', 'සැපයුම්කරු දුන්') }[f]} ${r.supplier_code} ${r.item_code}`}
-                                                value={inputs[k]?.[f] ?? ''}
-                                                onChange={e => setField(k, f, e.target.value)}
-                                                onKeyDown={e => onKey(e, r)}
-                                                onBlur={() => saveRow(r)} />
+                    {loading && <tbody><tr><td colSpan={8} className="text-center py-4">{tr('Loading...', 'පූරණය වෙමින්...')}</td></tr></tbody>}
+                    {!loading && shown.length === 0 && (
+                        <tbody><tr><td colSpan={8} className="text-center py-4">{tr('No stock balances for this period.', 'මෙම කාලය සඳහා තොග ශේෂ නැත.')}</td></tr></tbody>
+                    )}
+                    {!loading && shown.map((r, ri) => {
+                        const k = rowKey(r);
+                        const list = parts[k] || [];
+                        const left = round2((Number(r.quantity) || 0) - typedTotal(k));
+                        return (
+                            <tbody key={k} className={ri % 2 ? 'sb-alt' : ''}>
+                                {list.map((p, pi) => (
+                                    <tr key={p.tmp} className={pi === 0 ? 'sb-first' : ''}>
+                                        {pi === 0 && (
+                                            <>
+                                                <td rowSpan={list.length}>{r.supplier_code}</td>
+                                                <td rowSpan={list.length}>{r.item_code}{r.item_name && <span className="sb-item">{r.item_name}</span>}</td>
+                                                <td rowSpan={list.length} className="num">
+                                                    {short(r.quantity)}
+                                                    <span className={`sb-left ${left < -0.004 ? 'over' : left > 0.004 ? 'open' : 'ok'}`}>
+                                                        {left < -0.004
+                                                            ? tr(`${short(-left)} too many`, `${short(-left)} වැඩියි`)
+                                                            : left > 0.004 ? tr(`${short(left)} left`, `${short(left)} ඉතිරි`) : tr('✓ all given', '✓ සියල්ල දී ඇත')}
+                                                    </span>
+                                                    <button type="button" className="btn btn-primary sb-addpart" onClick={() => addPart(r)}
+                                                        title={tr('Give part of this balance to another shop', 'මෙම ශේෂයෙන් කොටසක් තවත් කඩයකට')}>
+                                                        + {tr('Shop', 'කඩය')}
+                                                    </button>
+                                                </td>
+                                            </>
+                                        )}
+                                        {FIELDS.map(f => (
+                                            <td key={f} className={f === 'quantity' ? 'num' : ''}>
+                                                <input className={`sb-in${f === 'quantity' ? ' sb-qty' : ''}${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''}`}
+                                                    type={f === 'quantity' ? 'number' : 'text'} step={f === 'quantity' ? 'any' : undefined} min={f === 'quantity' ? '0' : undefined}
+                                                    maxLength={f === 'quantity' ? undefined : 150} autoComplete="off"
+                                                    aria-label={`${label(f)} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
+                                                    value={p[f]}
+                                                    onChange={e => setField(k, p.tmp, f, e.target.value)}
+                                                    onKeyDown={e => onKey(e, r, p)}
+                                                    onBlur={() => savePart(r, p)} />
+                                            </td>
+                                        ))}
+                                        <td className="text-center">
+                                            {busy === p.tmp
+                                                ? <span className="sb-item">…</span>
+                                                : (p.id || list.length > 1) && (
+                                                    <button type="button" className="sb-x" onClick={() => removePart(r, p)} title={tr('Remove this shop line', 'මෙම කඩ පේළිය ඉවත් කරන්න')} aria-label={tr('Remove', 'ඉවත් කරන්න')}>✕</button>
+                                                )}
                                         </td>
-                                    ))}
-                                </tr>
-                            );
-                        })}
-                    </tbody>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        );
+                    })}
                     {!loading && shown.length > 0 && (
                         <tfoot>
                             <tr>
                                 <td colSpan={2}>{tr('Total', 'එකතුව')} ({shown.length})</td>
-                                <td className="num">{short(totalQty)}</td>
-                                <td colSpan={3}></td>
+                                <td className="num">{short(totalBalance)}</td>
+                                <td className="num">{short(shown.reduce((s, r) => s + typedTotal(rowKey(r)), 0))}</td>
+                                <td colSpan={4}></td>
                             </tr>
                         </tfoot>
                     )}
