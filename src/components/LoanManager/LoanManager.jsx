@@ -30,6 +30,8 @@ const expenseOptions = [
 // settled (no new record); old "Farmers Settle Loans" (farmer_today) records can still be edited.
 const LOAN_TYPES = ['farmer_old', 'ingoing', 'outgoing', 'returns'];
 
+const money = (v) => (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const typeLabel = (type) => ({
     old: tr('Cus Settle Loans', 'වෙළෙන්දාගේ ලාද පරණ නය'),
     today: tr('Cus Loans', 'වෙළෙන්දාගේ අද දින නය ගැනීම'),
@@ -140,19 +142,49 @@ const LoanManager = () => {
         fetchData();
     };
 
-    // Settle button of a farmer loan: the same record is marked settled (no new record).
-    // A settled loan is left out of the farmer's loan total; Undo makes it open again.
+    // Settle button of a farmer loan: asks the amount the farmer settles now and saves it on the
+    // same record (no new record). When the settled total reaches the loan amount the loan is
+    // fully settled; otherwise it stays open with the rest. Only what is left counts in the
+    // farmer's loan total. Undo clears the settlement.
     const [settlingId, setSettlingId] = useState(null);
-    const setSettled = async (loan, settled) => {
+    const [settle, setSettle] = useState(null); // { loan, loanAmount, settled, left, amount, saving, error }
+    const loanParts = (loan) => {
+        const loanAmount = Math.abs(Number(loan.amount) || 0);
+        const settled = loan.status === 'settled' ? loanAmount : Math.min(loanAmount, Number(loan.settled_amount) || 0);
+        return { loanAmount, settled, left: Math.max(0, Math.round((loanAmount - settled) * 100) / 100) };
+    };
+    const applySettleResult = (loan, data) => setLoans(list => list.map(l => (l.id === loan.id
+        ? { ...l, status: data.status, settled_amount: data.settled_amount }
+        : l)));
+    const openSettle = (loan) => {
+        const parts = loanParts(loan);
+        setSettle({ loan, ...parts, amount: String(parts.left), saving: false, error: '' });
+    };
+    const submitSettle = async (e) => {
+        e.preventDefault();
+        if (!settle || settle.saving) return;
+        const amount = Math.round((parseFloat(settle.amount) || 0) * 100) / 100;
+        if (!(amount > 0)) { setSettle(prev => ({ ...prev, error: tr('Enter the amount settled.', 'පියවූ මුදල ඇතුළත් කරන්න.') })); return; }
+        if (amount > settle.left + 0.009) {
+            setSettle(prev => ({ ...prev, error: tr(`Only Rs. ${money(settle.left)} is left to settle.`, `පියවීමට ඉතිරිව ඇත්තේ රු. ${money(settle.left)} පමණි.`) }));
+            return;
+        }
+        setSettle(prev => ({ ...prev, saving: true, error: '' }));
+        try {
+            const { data } = await api.post(`/customers-loans/${settle.loan.id}/settle`, { amount });
+            applySettleResult(settle.loan, data);
+            setSettle(null);
+        } catch (error) {
+            setSettle(prev => ({ ...prev, saving: false, error: error.response?.data?.message || tr('Could not save.', 'සුරැකිය නොහැක.') }));
+        }
+    };
+    const undoSettle = async (loan) => {
         const who = loan.supplier_code || loan.customer_short_name || '';
-        const question = settled
-            ? tr(`Mark the loan of ${who} (Rs. ${loan.display_amount}, ${loan.date}) as settled?`, `${who} ගේ ණය (රු. ${loan.display_amount}, ${loan.date}) පියවූ ලෙස සලකුණු කරන්නද?`)
-            : tr(`Undo the settlement of ${who}'s loan (Rs. ${loan.display_amount})?`, `${who} ගේ ණය (රු. ${loan.display_amount}) පියවීම අහෝසි කරන්නද?`);
-        if (!window.confirm(question)) return;
+        if (!window.confirm(tr(`Undo the settlement of ${who}'s loan (Rs. ${loan.display_amount})?`, `${who} ගේ ණය (රු. ${loan.display_amount}) පියවීම අහෝසි කරන්නද?`))) return;
         setSettlingId(loan.id);
         try {
-            const { data } = await api.post(`/customers-loans/${loan.id}/settle`, { settled });
-            setLoans(list => list.map(l => (l.id === loan.id ? { ...l, status: data.status } : l)));
+            const { data } = await api.post(`/customers-loans/${loan.id}/settle`, { undo: true });
+            applySettleResult(loan, data);
         } catch (error) {
             alert(error.response?.data?.message || tr('Could not save.', 'සුරැකිය නොහැක.'));
         } finally {
@@ -575,14 +607,26 @@ const LoanManager = () => {
                                             <td>{typeLabel(loan.loan_type)}</td>
                                             <td className="text-center">{loan.bill_no || '-'}</td>
                                             <td className="text-center text-nowrap">
-                                                {loan.loan_type === 'farmer_old' && loan.status !== 'return' && (loan.status === 'settled' ? (
-                                                    <>
-                                                        <span className="badge bg-success me-1 align-middle">✓ {tr('Settled', 'පියවා ඇත')}</span>
-                                                        <button className="btn btn-xs btn-secondary me-1" disabled={settlingId === loan.id} onClick={() => setSettled(loan, false)}>{tr('Undo', 'අහෝසි')}</button>
-                                                    </>
-                                                ) : (
-                                                    <button className="btn btn-xs btn-success me-1" disabled={settlingId === loan.id} onClick={() => setSettled(loan, true)}>{tr('Settle', 'පියවන්න')}</button>
-                                                ))}
+                                                {loan.loan_type === 'farmer_old' && loan.status !== 'return' && (() => {
+                                                    const { settled, left } = loanParts(loan);
+                                                    return (
+                                                        <>
+                                                            {left <= 0.009
+                                                                ? <span className="badge bg-success me-1 align-middle">✓ {tr('Fully settled', 'සම්පූර්ණයෙන් පියවා ඇත')}</span>
+                                                                : settled > 0 && (
+                                                                    <span className="badge bg-warning text-dark me-1 align-middle" title={tr(`Settled Rs. ${money(settled)}`, `පියවූ රු. ${money(settled)}`)}>
+                                                                        {tr('Part settled', 'කොටසක් පියවා ඇත')} · {tr('left', 'ඉතිරි')} Rs. {money(left)}
+                                                                    </span>
+                                                                )}
+                                                            {left > 0.009 && (
+                                                                <button className="btn btn-xs btn-success me-1" disabled={settlingId === loan.id} onClick={() => openSettle(loan)}>{tr('Settle', 'පියවන්න')}</button>
+                                                            )}
+                                                            {settled > 0 && (
+                                                                <button className="btn btn-xs btn-secondary me-1" disabled={settlingId === loan.id} onClick={() => undoSettle(loan)}>{tr('Undo', 'අහෝසි')}</button>
+                                                            )}
+                                                        </>
+                                                    );
+                                                })()}
                                                 <button className="btn btn-xs btn-warning me-1" onClick={() => handleEdit(loan)}>{tr('Edit', 'සංස්කරණය')}</button>
                                                 <button className="btn btn-xs btn-danger" onClick={() => handleDelete(loan.id)}>{tr('Delete', 'මකන්න')}</button>
                                             </td>
@@ -599,6 +643,47 @@ const LoanManager = () => {
                                 📋 {tr('Detailed Loan Report', 'සවිස්තර ණය වාර්තාව')}
                             </button>
                         </div>
+                        {settle && (
+                            <div className="modal d-block" tabIndex="-1" style={{ background: 'rgba(0,0,0,0.6)' }}
+                                onClick={() => !settle.saving && setSettle(null)}
+                                onKeyDown={(e) => { if (e.key === 'Escape' && !settle.saving) setSettle(null); }}>
+                                <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+                                    <form className="modal-content text-dark" onSubmit={submitSettle}>
+                                        <div className="modal-header bg-success text-white py-2">
+                                            <h5 className="modal-title">{tr('Settle farmer loan', 'ගොවි ණය පියවීම')} — {settle.loan.supplier_code || settle.loan.customer_short_name}</h5>
+                                            <button type="button" className="btn-close btn-close-white" disabled={settle.saving} onClick={() => setSettle(null)} />
+                                        </div>
+                                        <div className="modal-body">
+                                            <table className="table table-sm mb-3">
+                                                <tbody>
+                                                    <tr><td>{tr('Loan', 'ණය')} ({settle.loan.date})</td><td className="text-end fw-bold">Rs. {money(settle.loanAmount)}</td></tr>
+                                                    <tr><td>{tr('Settled so far', 'මෙතෙක් පියවූ')}</td><td className="text-end">Rs. {money(settle.settled)}</td></tr>
+                                                    <tr><td>{tr('Left to settle', 'පියවීමට ඉතිරි')}</td><td className="text-end fw-bold text-danger">Rs. {money(settle.left)}</td></tr>
+                                                </tbody>
+                                            </table>
+                                            <label className="form-label text-dark fw-bold" htmlFor="settleAmount">{tr('Amount the farmer settles now', 'ගොවියා දැන් පියවන මුදල')}</label>
+                                            <input id="settleAmount" type="number" step="0.01" min="0" autoFocus className="form-control"
+                                                value={settle.amount} onChange={(e) => setSettle(prev => ({ ...prev, amount: e.target.value, error: '' }))} />
+                                            {(() => {
+                                                const a = Math.round((parseFloat(settle.amount) || 0) * 100) / 100;
+                                                if (!(a > 0) || a > settle.left + 0.009) return null;
+                                                const rest = Math.round((settle.left - a) * 100) / 100;
+                                                return rest <= 0.009
+                                                    ? <div className="badge bg-success fs-6 fw-bold mt-2 text-wrap">✓ {tr('The loan will be fully settled.', 'ණය සම්පූර්ණයෙන් පියවේ.')}</div>
+                                                    : <div className="badge bg-warning text-dark fs-6 fw-bold mt-2 text-wrap">{tr(`Not fully settled: Rs. ${money(rest)} will be left.`, `සම්පූර්ණයෙන් පියවී නැත: රු. ${money(rest)} ඉතිරි වේ.`)}</div>;
+                                            })()}
+                                            {settle.error && <div className="alert alert-danger py-1 px-2 small fw-bold mt-2 mb-0">{settle.error}</div>}
+                                        </div>
+                                        <div className="modal-footer py-2">
+                                            <button type="button" className="btn btn-secondary btn-sm" disabled={settle.saving} onClick={() => setSettle(null)}>{tr('Cancel', 'අවලංගු කරන්න')}</button>
+                                            <button type="submit" className="btn btn-success btn-sm fw-bold" disabled={settle.saving}>
+                                                {settle.saving ? tr('Saving…', 'සුරකිමින්…') : tr('Save', 'සුරකින්න')}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        )}
                         <LoanDetailedReport isOpen={showDetailedReport} onClose={() => setShowDetailedReport(false)}
                             codeOptions={[...new Set([...customersRaw.map(c => c.short_name), ...suppliersRaw.map(s => s.code)].filter(Boolean).map(c => String(c).toUpperCase()))].sort()} />
                     </div>
