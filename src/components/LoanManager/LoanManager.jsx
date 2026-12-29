@@ -26,8 +26,8 @@ const expenseOptions = [
 ];
 
 // Types that can be chosen. Customer loans (old / today) are no longer entered here (see Old
-// Customer Loans); farmer settlements (farmer_today) are made with the Settle button of a loan.
-// Records already saved with those types can still be edited.
+// Customer Loans). A farmer loan is settled with its Settle button, which marks the same record
+// settled (no new record); old "Farmers Settle Loans" (farmer_today) records can still be edited.
 const LOAN_TYPES = ['farmer_old', 'ingoing', 'outgoing', 'returns'];
 
 const typeLabel = (type) => ({
