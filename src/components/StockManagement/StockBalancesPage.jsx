@@ -89,7 +89,6 @@ export default function StockBalancesPage() {
     const [period, setPeriod] = useState(null); // { from, to, range }
     const [rows, setRows] = useState([]);
     const [canSave, setCanSave] = useState(true);
-    const [canSaveBill, setCanSaveBill] = useState(true); // bill received + status columns imported
     const [parts, setParts] = useState({}); // row key -> [part as typed]
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(null); // part tmp id while saving / deleting
@@ -106,7 +105,6 @@ export default function StockBalancesPage() {
             const list = data.rows || [];
             setRows(list);
             setCanSave(data.can_save !== false);
-            setCanSaveBill(data.can_save_bill !== false);
             setPeriod({ from: data.from, to: data.to, range: data.range });
             // No part saved yet: one line ready with the whole balance
             setParts(Object.fromEntries(list.map(r => {
@@ -166,13 +164,7 @@ export default function StockBalancesPage() {
             setMsg({ ok: false, text: tr('Import database/sql/2026_12_29_stock_balance_allocations.sql first.', 'පළමුව database/sql/2026_12_29_stock_balance_allocations.sql ආයාත කරන්න.') });
             return;
         }
-        const hasBill = values.bill_received_date || values.bill_received_amount !== null || values.status === 'paid';
-        if (!canSaveBill && hasBill) {
-            setMsg({ ok: false, text: tr('To save Bill Received and Status, import database/sql/2026_12_30_stock_balance_allocations_bill_status.sql first.', 'බිල්පත ලැබීම සහ තත්ත්වය සුරැකීමට පළමුව database/sql/2026_12_30_stock_balance_allocations_bill_status.sql ආයාත කරන්න.') });
-            return;
-        }
-        // Without the new columns only quantity and shop are sent
-        const body0 = canSaveBill ? values : { quantity: values.quantity, shop_name: values.shop_name };
+        const body0 = values;
         lastSaved.current[part.tmp] = sig;
         setBusy(part.tmp);
         setMsg(null);
@@ -274,7 +266,6 @@ export default function StockBalancesPage() {
                             'ශේෂය = තොග කළමනාකරණයේ ශේෂය (BP − SP), තොග ඉතිරි ඇති ඒවා පමණි. + කඩය මගින් එය කඩ අතර බෙදන්න (උදා: 2 එක් කඩයකට, 2 තවත් කඩයකට). Enter හෝ කොටුවෙන් ඉවත් වීම සුරකියි.')}
                     </div>
                 </div>
-                {canSave && !canSaveBill && <div className="alert alert-warning py-2 mt-3 mb-0">{tr('To save Bill Received and Status, import database/sql/2026_12_30_stock_balance_allocations_bill_status.sql first.', 'බිල්පත ලැබීම සහ තත්ත්වය සුරැකීමට පළමුව database/sql/2026_12_30_stock_balance_allocations_bill_status.sql ආයාත කරන්න.')}</div>}
                 {!canSave && <div className="alert alert-warning py-2 mt-3 mb-0">{tr('To save the shops, import database/sql/2026_12_29_stock_balance_allocations.sql first.', 'කඩ සුරැකීමට පළමුව database/sql/2026_12_29_stock_balance_allocations.sql ආයාත කරන්න.')}</div>}
                 {msg && <div className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
             </div>
