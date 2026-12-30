@@ -5,14 +5,16 @@ import { tr } from '../../i18n/language';
 // Stock Balances (bottom bar, next to Stock Management).
 // The supplier + item rows of Stock Management with stock left over (Balance = BP − SP above 0),
 // to manage the balance that is sold in other shops. A balance can be split between shops
-// (e.g. 4: 2 to one shop, 2 to another): each part has a quantity, the shop, who received the bill
-// and what the supplier gave. Saved for the period shown (today, or that From - To range).
+// (e.g. 4: 2 to one shop, 2 to another): each part has a quantity, the shop, the bill received
+// (date + amount) and a status (Pending / Paid). Saved for the period shown (today, or that From - To range).
 
 const short = (v) => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const round2 = (v) => Math.round(v * 100) / 100;
 const rowKey = (r) => `${r.supplier_code}|${r.item_code}`;
-const TEXT_FIELDS = ['shop_name', 'bill_received_name', 'supplier_gave'];
-const FIELDS = ['quantity', ...TEXT_FIELDS];
+// Typed in a line: once one of these is filled a new line is saved
+const TEXT_FIELDS = ['shop_name', 'bill_received_date', 'bill_received_amount'];
+const STATUSES = ['pending', 'paid'];
+const statusLabel = (v) => (v === 'paid' ? tr('Paid', 'ගෙවා ඇත') : tr('Pending', 'අපේක්ෂිත'));
 const apiError = (err) => {
     const errors = err?.response?.data?.errors;
     if (errors) return Object.values(errors).flat().join(' ');
@@ -21,17 +23,26 @@ const apiError = (err) => {
 const label = (f) => ({
     quantity: tr('Quantity', 'ප්‍රමාණය'),
     shop_name: tr('Shop Name', 'කඩයේ නම'),
-    bill_received_name: tr('Bill Received Name', 'බිල්පත ලැබූ නම'),
-    supplier_gave: tr('Supplier Gave', 'සැපයුම්කරු දුන්'),
+    bill_received_date: tr('Bill Received Date', 'බිල්පත ලැබූ දිනය'),
+    bill_received_amount: tr('Bill Received Amount', 'බිල්පත ලැබූ මුදල'),
+    status: tr('Status', 'තත්ත්වය'),
 }[f]);
 
 // A part as typed (all text). id = null: not saved yet.
 let tempSeq = 0;
-const partFrom = (a) => ({ id: a.id, tmp: `p${a.id}`, quantity: a.quantity == null ? '' : String(a.quantity), shop_name: a.shop_name ?? '', bill_received_name: a.bill_received_name ?? '', supplier_gave: a.supplier_gave ?? '' });
-const newPart = (quantity) => ({ id: null, tmp: `n${++tempSeq}`, quantity: quantity > 0 ? String(round2(quantity)) : '', shop_name: '', bill_received_name: '', supplier_gave: '' });
+const partFrom = (a) => ({
+    id: a.id, tmp: `p${a.id}`, quantity: a.quantity == null ? '' : String(a.quantity), shop_name: a.shop_name ?? '',
+    bill_received_date: a.bill_received_date ?? '', bill_received_amount: a.bill_received_amount == null ? '' : String(a.bill_received_amount),
+    status: a.status === 'paid' ? 'paid' : 'pending',
+});
+const newPart = (quantity) => ({ id: null, tmp: `n${++tempSeq}`, quantity: quantity > 0 ? String(round2(quantity)) : '', shop_name: '', bill_received_date: '', bill_received_amount: '', status: 'pending' });
+const numOrNull = (v) => (String(v ?? '').trim() === '' ? null : round2(Number(v)));
 const clean = (p) => ({
-    quantity: String(p.quantity ?? '').trim() === '' ? null : round2(Number(p.quantity)),
-    ...Object.fromEntries(TEXT_FIELDS.map(f => [f, String(p[f] ?? '').trim()])),
+    quantity: numOrNull(p.quantity),
+    shop_name: String(p.shop_name ?? '').trim(),
+    bill_received_date: p.bill_received_date || null,
+    bill_received_amount: numOrNull(p.bill_received_amount),
+    status: p.status === 'paid' ? 'paid' : 'pending',
 });
 
 const styles = `
@@ -62,6 +73,14 @@ const styles = `
     .stock-bal .sb-x:hover { background:rgba(192,57,43,.12); }
     .stock-bal .sb-addpart { margin-top:6px; font-size:11px; font-weight:800; padding:2px 8px; }
     .stock-bal .sb-table { padding:0; overflow-x:auto; }
+    .stock-bal .sb-bill { display:flex; gap:8px; }
+    .stock-bal .sb-bill > div { flex:1 1 0; min-width:0; }
+    .stock-bal .sb-mini { display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#2F5C75 !important; margin-bottom:2px; }
+    .stock-bal .sb-in.sb-date { min-width:140px; }
+    .stock-bal .sb-in.sb-amt { min-width:100px; text-align:right; font-family:'JetBrains Mono', ui-monospace, monospace; }
+    .stock-bal .sb-in.sb-status { min-width:110px; cursor:pointer; }
+    .stock-bal .sb-in.sb-st-pending { background:#FFF4D6 !important; color:#7A4B00 !important; border-color:#E0B84D; }
+    .stock-bal .sb-in.sb-st-paid { background:#D8F3E3 !important; color:#0B4F2E !important; border-color:#6CC59A; }
 `;
 
 export default function StockBalancesPage() {
@@ -70,6 +89,7 @@ export default function StockBalancesPage() {
     const [period, setPeriod] = useState(null); // { from, to, range }
     const [rows, setRows] = useState([]);
     const [canSave, setCanSave] = useState(true);
+    const [canSaveBill, setCanSaveBill] = useState(true); // bill received + status columns imported
     const [parts, setParts] = useState({}); // row key -> [part as typed]
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(null); // part tmp id while saving / deleting
@@ -86,6 +106,7 @@ export default function StockBalancesPage() {
             const list = data.rows || [];
             setRows(list);
             setCanSave(data.can_save !== false);
+            setCanSaveBill(data.can_save_bill !== false);
             setPeriod({ from: data.from, to: data.to, range: data.range });
             // No part saved yet: one line ready with the whole balance
             setParts(Object.fromEntries(list.map(r => {
@@ -109,16 +130,17 @@ export default function StockBalancesPage() {
     const showToday = () => { setFrom(''); setTo(''); load(null); };
 
     // Given so far: saved lines, and new lines once something is typed in them (not the ready, empty line)
-    const counts = (p) => p.id || TEXT_FIELDS.some(f => String(p[f] ?? '').trim());
+    const counts = (p) => p.id || TEXT_FIELDS.some(f => String(p[f] ?? '').trim()) || p.status === 'paid';
     const typedTotal = (k) => round2((parts[k] || []).filter(counts).reduce((s, p) => s + (Number(p.quantity) || 0), 0));
 
     const shown = useMemo(() => {
         const q = search.trim().toUpperCase();
         if (!q) return rows;
-        return rows.filter(r => [r.supplier_code, r.item_code, r.item_name, ...(parts[rowKey(r)] || []).flatMap(p => TEXT_FIELDS.map(f => p[f]))]
+        return rows.filter(r => [r.supplier_code, r.item_code, r.item_name, ...(parts[rowKey(r)] || []).flatMap(p => [p.shop_name, p.bill_received_date, p.bill_received_amount, statusLabel(p.status)])]
             .some(v => String(v ?? '').toUpperCase().includes(q)));
     }, [rows, search, parts]);
     const totalBalance = useMemo(() => shown.reduce((s, r) => s + (Number(r.quantity) || 0), 0), [shown]);
+    const totalBills = useMemo(() => shown.reduce((s, r) => s + (parts[rowKey(r)] || []).reduce((t, p) => t + (Number(p.bill_received_amount) || 0), 0), 0), [shown, parts]);
 
     const setField = (k, tmp, field, value) => setParts(prev => ({
         ...prev, [k]: prev[k].map(p => (p.tmp === tmp ? { ...p, [field]: value } : p)),
@@ -130,28 +152,36 @@ export default function StockBalancesPage() {
         const k = rowKey(r);
         const values = clean(part);
         if (values.quantity !== null && !(values.quantity > 0)) { setMsg({ ok: false, text: tr('Enter a quantity above 0.', '0 ට වැඩි ප්‍රමාණයක් ඇතුළත් කරන්න.') }); return; }
+        if (values.bill_received_amount !== null && !(values.bill_received_amount >= 0)) { setMsg({ ok: false, text: tr('Enter a valid bill amount.', 'නිවැරදි බිල්පත් මුදලක් ඇතුළත් කරන්න.') }); return; }
         const savedPart = part.id ? (r.allocations || []).find(a => a.id === part.id) : null;
         const sig = JSON.stringify(values);
         if (part.id) {
             const before = JSON.stringify(clean(partFrom(savedPart || {})));
             if (sig === before || lastSaved.current[part.tmp] === sig) return;
         } else {
-            if (!TEXT_FIELDS.some(f => values[f])) return; // only the prefilled quantity: nothing to save yet
+            if (!counts(part)) return; // only the prefilled quantity: nothing to save yet
             if (lastSaved.current[part.tmp] === sig) return;
         }
         if (!canSave) {
             setMsg({ ok: false, text: tr('Import database/sql/2026_12_29_stock_balance_allocations.sql first.', 'පළමුව database/sql/2026_12_29_stock_balance_allocations.sql ආයාත කරන්න.') });
             return;
         }
+        const hasBill = values.bill_received_date || values.bill_received_amount !== null || values.status === 'paid';
+        if (!canSaveBill && hasBill) {
+            setMsg({ ok: false, text: tr('To save Bill Received and Status, import database/sql/2026_12_30_stock_balance_allocations_bill_status.sql first.', 'බිල්පත ලැබීම සහ තත්ත්වය සුරැකීමට පළමුව database/sql/2026_12_30_stock_balance_allocations_bill_status.sql ආයාත කරන්න.') });
+            return;
+        }
+        // Without the new columns only quantity and shop are sent
+        const body0 = canSaveBill ? values : { quantity: values.quantity, shop_name: values.shop_name };
         lastSaved.current[part.tmp] = sig;
         setBusy(part.tmp);
         setMsg(null);
         try {
             let data;
             if (part.id) {
-                ({ data } = await api.put(`/stock-balances/allocations/${part.id}`, values));
+                ({ data } = await api.put(`/stock-balances/allocations/${part.id}`, body0));
             } else {
-                const body = { supplier_code: r.supplier_code, item_code: r.item_code, ...values };
+                const body = { supplier_code: r.supplier_code, item_code: r.item_code, ...body0 };
                 if (period?.range) { body.from = period.from; body.to = period.to; }
                 ({ data } = await api.post('/stock-balances/allocations', body));
             }
@@ -244,6 +274,7 @@ export default function StockBalancesPage() {
                             'ශේෂය = තොග කළමනාකරණයේ ශේෂය (BP − SP), තොග ඉතිරි ඇති ඒවා පමණි. + කඩය මගින් එය කඩ අතර බෙදන්න (උදා: 2 එක් කඩයකට, 2 තවත් කඩයකට). Enter හෝ කොටුවෙන් ඉවත් වීම සුරකියි.')}
                     </div>
                 </div>
+                {canSave && !canSaveBill && <div className="alert alert-warning py-2 mt-3 mb-0">{tr('To save Bill Received and Status, import database/sql/2026_12_30_stock_balance_allocations_bill_status.sql first.', 'බිල්පත ලැබීම සහ තත්ත්වය සුරැකීමට පළමුව database/sql/2026_12_30_stock_balance_allocations_bill_status.sql ආයාත කරන්න.')}</div>}
                 {!canSave && <div className="alert alert-warning py-2 mt-3 mb-0">{tr('To save the shops, import database/sql/2026_12_29_stock_balance_allocations.sql first.', 'කඩ සුරැකීමට පළමුව database/sql/2026_12_29_stock_balance_allocations.sql ආයාත කරන්න.')}</div>}
                 {msg && <div className={`alert alert-${msg.ok ? 'success' : 'danger'} py-2 mt-3 mb-0`}>{msg.text}</div>}
             </div>
@@ -257,8 +288,8 @@ export default function StockBalancesPage() {
                             <th className="num">{tr('Balance', 'ශේෂය')}</th>
                             <th className="num">{tr('Quantity', 'ප්‍රමාණය')}</th>
                             <th>{tr('Shop Name', 'කඩයේ නම')}</th>
-                            <th>{tr('Bill Received Name', 'බිල්පත ලැබූ නම')}</th>
-                            <th>{tr('Supplier Gave', 'සැපයුම්කරු දුන්')}</th>
+                            <th>{tr('Bill Received', 'බිල්පත ලැබීම')}</th>
+                            <th>{tr('Status', 'තත්ත්වය')}</th>
                             <th aria-label={tr('Remove', 'ඉවත් කරන්න')}></th>
                         </tr>
                     </thead>
@@ -292,18 +323,61 @@ export default function StockBalancesPage() {
                                                 </td>
                                             </>
                                         )}
-                                        {FIELDS.map(f => (
-                                            <td key={f} className={f === 'quantity' ? 'num' : ''}>
-                                                <input className={`sb-in${f === 'quantity' ? ' sb-qty' : ''}${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''}`}
-                                                    type={f === 'quantity' ? 'number' : 'text'} step={f === 'quantity' ? 'any' : undefined} min={f === 'quantity' ? '0' : undefined}
-                                                    maxLength={f === 'quantity' ? undefined : 150} autoComplete="off"
-                                                    aria-label={`${label(f)} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
-                                                    value={p[f]}
-                                                    onChange={e => setField(k, p.tmp, f, e.target.value)}
-                                                    onKeyDown={e => onKey(e, r, p)}
-                                                    onBlur={() => savePart(r, p)} />
-                                            </td>
-                                        ))}
+                                        <td className="num">
+                                            <input className={`sb-in sb-qty${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''}`}
+                                                type="number" step="any" min="0" autoComplete="off"
+                                                aria-label={`${label('quantity')} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
+                                                value={p.quantity}
+                                                onChange={e => setField(k, p.tmp, 'quantity', e.target.value)}
+                                                onKeyDown={e => onKey(e, r, p)}
+                                                onBlur={() => savePart(r, p)} />
+                                        </td>
+                                        <td>
+                                            <input className={`sb-in${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''}`}
+                                                type="text" maxLength={150} autoComplete="off"
+                                                aria-label={`${label('shop_name')} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
+                                                value={p.shop_name}
+                                                onChange={e => setField(k, p.tmp, 'shop_name', e.target.value)}
+                                                onKeyDown={e => onKey(e, r, p)}
+                                                onBlur={() => savePart(r, p)} />
+                                        </td>
+                                        <td>
+                                            <div className="sb-bill">
+                                                <div>
+                                                    <span className="sb-mini">{tr('Date', 'දිනය')}</span>
+                                                    <input className={`sb-in${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''} sb-date`}
+                                                        type="date"
+                                                        aria-label={`${label('bill_received_date')} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
+                                                        value={p.bill_received_date}
+                                                        onChange={e => setField(k, p.tmp, 'bill_received_date', e.target.value)}
+                                                        onKeyDown={e => onKey(e, r, p)}
+                                                        onBlur={() => savePart(r, p)} />
+                                                </div>
+                                                <div>
+                                                    <span className="sb-mini">{tr('Amount', 'මුදල')}</span>
+                                                    <input className={`sb-in${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''} sb-amt`}
+                                                        type="number" step="0.01" min="0" autoComplete="off" placeholder="0.00"
+                                                        aria-label={`${label('bill_received_amount')} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
+                                                        value={p.bill_received_amount}
+                                                        onChange={e => setField(k, p.tmp, 'bill_received_amount', e.target.value)}
+                                                        onKeyDown={e => onKey(e, r, p)}
+                                                        onBlur={() => savePart(r, p)} />
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <select className={`sb-in${!p.id ? ' sb-draft' : ''}${savedTmp === p.tmp ? ' sb-saved' : ''} sb-status sb-st-${p.status}`}
+                                                aria-label={`${label('status')} ${r.supplier_code} ${r.item_code} ${pi + 1}`}
+                                                value={p.status}
+                                                onKeyDown={e => onKey(e, r, p)}
+                                                onChange={e => {
+                                                    const next = { ...p, status: e.target.value };
+                                                    replacePart(k, p.tmp, next);
+                                                    savePart(r, next);
+                                                }}>
+                                                {STATUSES.map(v => <option key={v} value={v}>{statusLabel(v)}</option>)}
+                                            </select>
+                                        </td>
                                         <td className="text-center">
                                             {busy === p.tmp
                                                 ? <span className="sb-item">…</span>
@@ -322,7 +396,9 @@ export default function StockBalancesPage() {
                                 <td colSpan={2}>{tr('Total', 'එකතුව')} ({shown.length})</td>
                                 <td className="num">{short(totalBalance)}</td>
                                 <td className="num">{short(shown.reduce((s, r) => s + typedTotal(rowKey(r)), 0))}</td>
-                                <td colSpan={4}></td>
+                                <td></td>
+                                <td className="num">{tr('Rs.', 'රු.')} {totalBills.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                <td colSpan={2}></td>
                             </tr>
                         </tfoot>
                     )}
