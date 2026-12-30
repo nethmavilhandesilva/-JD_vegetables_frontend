@@ -6,7 +6,7 @@ import { tr } from '../../i18n/language';
 // The supplier + item rows of Stock Management with stock left over (Balance = BP − SP above 0),
 // to manage the balance that is sold in other shops. A balance can be split between shops
 // (e.g. 4: 2 to one shop, 2 to another): each part has a quantity, the shop, the bill received
-// (date + amount) and a status (Pending / Paid). Saved for the period shown (today, or that From - To range).
+// (date + amount) and a status (Pending / Paid). Saved for the day shown (today, or the date chosen).
 
 const short = (v) => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -84,8 +84,7 @@ const styles = `
 `;
 
 export default function StockBalancesPage() {
-    const [from, setFrom] = useState('');
-    const [to, setTo] = useState('');
+    const [day, setDay] = useState(''); // one date (empty = today's sales)
     const [period, setPeriod] = useState(null); // { from, to, range }
     const [rows, setRows] = useState([]);
     const [canSave, setCanSave] = useState(true);
@@ -122,10 +121,10 @@ export default function StockBalancesPage() {
 
     const showRange = (e) => {
         e.preventDefault();
-        if (!from || !to) { setMsg({ ok: false, text: tr('Choose both From and To dates.', 'සිට සහ දක්වා දින දෙකම තෝරන්න.') }); return; }
-        load({ from, to });
+        if (!day) { setMsg({ ok: false, text: tr('Choose a date.', 'දිනයක් තෝරන්න.') }); return; }
+        load({ from: day, to: day });
     };
-    const showToday = () => { setFrom(''); setTo(''); load(null); };
+    const showToday = () => { setDay(''); load(null); };
 
     // Given so far: saved lines, and new lines once something is typed in them (not the ready, empty line)
     const counts = (p) => p.id || TEXT_FIELDS.some(f => String(p[f] ?? '').trim()) || p.status === 'paid';
@@ -230,7 +229,7 @@ export default function StockBalancesPage() {
     };
 
     const periodText = period
-        ? (period.range ? `${period.from} → ${period.to}` : `${period.from} (${tr("today's sales", 'අද විකුණුම්')})`)
+        ? (period.range ? (period.from === period.to ? period.from : `${period.from} → ${period.to}`) : `${period.from} (${tr("today's sales", 'අද විකුණුම්')})`)
         : '';
 
     return (
@@ -244,12 +243,8 @@ export default function StockBalancesPage() {
                     </div>
                     <form className="d-flex flex-wrap align-items-end gap-2 ms-auto" onSubmit={showRange}>
                         <div>
-                            <label className="sb-label" htmlFor="sb-from">{tr('From', 'සිට')}</label>
-                            <input id="sb-from" type="date" className="form-control form-control-sm" value={from} onChange={e => setFrom(e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="sb-label" htmlFor="sb-to">{tr('To', 'දක්වා')}</label>
-                            <input id="sb-to" type="date" className="form-control form-control-sm" value={to} onChange={e => setTo(e.target.value)} />
+                            <label className="sb-label" htmlFor="sb-day">{tr('Date', 'දිනය')}</label>
+                            <input id="sb-day" type="date" className="form-control form-control-sm" value={day} onChange={e => setDay(e.target.value)} />
                         </div>
                         <button type="submit" className="btn btn-sm btn-primary fw-bold">{tr('Show', 'පෙන්වන්න')}</button>
                         <button type="button" className="btn btn-sm btn-outline-light fw-bold" onClick={showToday}>{tr('Today', 'අද')}</button>

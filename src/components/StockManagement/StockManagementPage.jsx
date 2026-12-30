@@ -74,8 +74,7 @@ const styles = `
 `;
 
 export default function StockManagementPage() {
-    const [from, setFrom] = useState('');
-    const [to, setTo] = useState('');
+    const [day, setDay] = useState(''); // one date (empty = today's sales)
     const [period, setPeriod] = useState(null); // what the server used: { from, to, range }
     const [rows, setRows] = useState([]);
     const [edits, setEdits] = useState({}); // key -> { bought_weight, bought_packs } as typed
@@ -248,10 +247,10 @@ export default function StockManagementPage() {
 
     const showRange = (e) => {
         e.preventDefault();
-        if (!from || !to) { setMsg({ ok: false, text: tr('Choose both From and To dates.', 'ආරම්භ සහ අවසාන දින දෙකම තෝරන්න.') }); return; }
-        load({ from, to });
+        if (!day) { setMsg({ ok: false, text: tr('Choose a date.', 'දිනයක් තෝරන්න.') }); return; }
+        load({ from: day, to: day });
     };
-    const showToday = () => { setFrom(''); setTo(''); load(null); };
+    const showToday = () => { setDay(''); load(null); };
 
     // Saves one row (all its typed values) for the period shown
     const saveRow = async (row, changes) => {
@@ -328,7 +327,7 @@ export default function StockManagementPage() {
     };
 
     const periodText = period
-        ? (period.range ? `${period.from} → ${period.to} (${tr('sales history', 'විකුණුම් ඉතිහාසය')})` : `${period.from} (${tr("today's sales", 'අද විකුණුම්')})`)
+        ? (period.range ? `${period.from === period.to ? period.from : `${period.from} → ${period.to}`} (${tr('sales history', 'විකුණුම් ඉතිහාසය')})` : `${period.from} (${tr("today's sales", 'අද විකුණුම්')})`)
         : '';
 
     return (
@@ -343,12 +342,8 @@ export default function StockManagementPage() {
                     </div>
                     <form className="d-flex flex-wrap align-items-end gap-2 ms-auto" onSubmit={showRange}>
                         <div>
-                            <label className="sm-label" htmlFor="sm-from">{tr('From', 'සිට')}</label>
-                            <input id="sm-from" type="date" className="form-control form-control-sm" value={from} onChange={e => setFrom(e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="sm-label" htmlFor="sm-to">{tr('To', 'දක්වා')}</label>
-                            <input id="sm-to" type="date" className="form-control form-control-sm" value={to} onChange={e => setTo(e.target.value)} />
+                            <label className="sm-label" htmlFor="sm-day">{tr('Date', 'දිනය')}</label>
+                            <input id="sm-day" type="date" className="form-control form-control-sm" value={day} onChange={e => setDay(e.target.value)} />
                         </div>
                         <button type="submit" className="btn btn-sm btn-primary fw-bold">{tr('Show', 'පෙන්වන්න')}</button>
                         <button type="button" className="btn btn-sm btn-outline-light fw-bold" onClick={showToday}>{tr('Today', 'අද')}</button>
@@ -366,10 +361,6 @@ export default function StockManagementPage() {
                         <label className="sm-label" htmlFor="sm-q">{tr('Search', 'සොයන්න')}</label>
                         <input id="sm-q" className="form-control form-control-sm" placeholder={tr('Supplier / item code / item name', 'සැපයුම්කරු / අයිතම කේතය / නම')}
                             value={search} onChange={e => setSearch(e.target.value)} />
-                    </div>
-                    <div className="ms-auto" style={{ fontSize: 12, color: '#98C7DF', maxWidth: 420 }}>
-                        {tr('BP = bought packs (same as SP until you change it), SP = sold packs (kg). Balance = BP − SP. Type BP, Hire or Advance and press Enter. Click a balance to write a note.',
-                            'BP = මිලදී ගත් මලු (වෙනස් කරන තුරු SP ට සමානයි), SP = විකුණූ මලු (kg). ශේෂය = BP − SP. BP, කුලී හෝ අත්තිකාරම් ටයිප් කර Enter ඔබන්න. සටහනක් ලිවීමට ශේෂය ක්ලික් කරන්න.')}
                     </div>
                 </div>
                 <form className="sm-add d-flex flex-wrap align-items-end gap-2 mt-3 pt-3" style={{ borderTop: '1px solid rgba(144,224,239,.22)' }} onSubmit={addRecord}>
