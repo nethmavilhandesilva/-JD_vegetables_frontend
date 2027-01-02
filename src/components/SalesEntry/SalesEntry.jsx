@@ -2032,6 +2032,35 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
         }
     };
 
+    // Pack weights tables: entries ticked to delete together
+    const [packSel, setPackSel] = useState([]);
+    const togglePackSel = (ids, on) => setPackSel(prev => (on ? [...new Set([...prev, ...ids])] : prev.filter(id => !ids.includes(id))));
+    const [packDeleting, setPackDeleting] = useState(false);
+    const deleteSelectedPacks = async (ids) => {
+        const list = ids.filter(id => id && !isTempId(id));
+        if (list.length === 0 || packDeleting) return;
+        if (!window.confirm(tr(`Delete the ${list.length} selected entries?`, `තෝරාගත් ඇතුළත් කිරීම් ${list.length} මකන්නද?`))) return;
+        setPackDeleting(true);
+        const done = [];
+        try {
+            // Earlier day: only records not printed yet can be deleted (the server checks)
+            for (const id of list) {
+                await api.delete(historyDateRef.current ? `/sales/history/${id}` : `${routes.sales}/${id}`);
+                done.push(id);
+            }
+        } catch (error) {
+            updateState({ errors: { form: error.response?.data?.message || error.message } });
+        } finally {
+            if (done.length) {
+                await fetchAllSalesRecords();
+                updateState({ allSales: allSales.filter(s => !done.includes(s.id)) });
+                if (done.includes(editingSaleId)) handleClearForm();
+            }
+            setPackSel(prev => prev.filter(id => !done.includes(id)));
+            setPackDeleting(false);
+        }
+    };
+
     const handleDeleteRecord = async (saleId, groupIds = null) => {
         const ids = groupIds && groupIds.length > 0 ? groupIds : [saleId];
         if (ids.some(isTempId)) return; // still saving
@@ -3324,15 +3353,41 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                 .filter(l => packMode || l.packs.length > 1);
                                             if (lines.length === 0) return null;
                                             const cell = { border: '1px solid #444', padding: '2px 8px' };
+                                            const idsOf = (list) => list.map(p => p.id).filter(id => id && !isTempId(id));
+                                            const allIds = lines.flatMap(l => idsOf(l.packs));
+                                            const picked = packSel.filter(id => allIds.includes(id));
+                                            const allPicked = allIds.length > 0 && picked.length === allIds.length;
+                                            const box = { width: '15px', height: '15px', cursor: 'pointer', verticalAlign: 'middle' };
                                             return (
                                                 <div style={{ marginTop: '10px', backgroundColor: '#000', color: 'white', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}>
-                                                    <div style={{ fontWeight: 'bold', color: '#facc15', marginBottom: '4px' }}>{tr('Pack weights', 'මලු බර')} <span style={{ color: '#9ca3af', fontWeight: 'normal' }}>— {tr('🗑 deletes one entry', '🗑 එක් ඇතුළත් කිරීමක් මකයි')}</span></div>
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', fontWeight: 'bold', color: '#facc15', marginBottom: '6px' }}>
+                                                        <span>{tr('Pack weights', 'මලු බර')} <span style={{ color: '#9ca3af', fontWeight: 'normal' }}>— {tr('🗑 deletes one entry; tick entries to delete them together', '🗑 එක් ඇතුළත් කිරීමක් මකයි; එකවර මැකීමට ඇතුළත් කිරීම් තෝරන්න')}</span></span>
+                                                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'white', cursor: 'pointer', margin: 0 }}>
+                                                            <input type="checkbox" style={box} checked={allPicked} disabled={allIds.length === 0}
+                                                                onChange={e => togglePackSel(allIds, e.target.checked)} />
+                                                            {tr('Select all', 'සියල්ල තෝරන්න')} ({allIds.length})
+                                                        </label>
+                                                        <button type="button" disabled={picked.length === 0 || packDeleting}
+                                                            onClick={() => deleteSelectedPacks(picked)}
+                                                            style={{ background: picked.length ? '#dc2626' : '#4b5563', color: 'white', border: 'none', borderRadius: '5px', padding: '3px 10px', fontWeight: 'bold', cursor: picked.length ? 'pointer' : 'not-allowed' }}>
+                                                            🗑️ {packDeleting ? tr('Deleting...', 'මකමින්...') : tr(`Delete selected (${picked.length})`, `තෝරාගත් ඒවා මකන්න (${picked.length})`)}
+                                                        </button>
+                                                    </div>
                                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                                                         {lines.map(({ row, packs }, i) => (
                                                             <table key={i} style={{ borderCollapse: 'collapse', minWidth: '220px' }}>
                                                                 <thead>
-                                                                    <tr><th colSpan={6} style={{ ...cell, textAlign: 'left', color: '#facc15' }}>{row.item_name} @ {formatDecimal(packs[0]?.price_per_kg)}</th></tr>
+                                                                    <tr><th colSpan={7} style={{ ...cell, textAlign: 'left', color: '#facc15' }}>{row.item_name} @ {formatDecimal(packs[0]?.price_per_kg)}</th></tr>
                                                                     <tr style={{ color: '#9ca3af' }}>
+                                                                        <th style={{ ...cell, textAlign: 'center' }}>
+                                                                            {(() => {
+                                                                                const ids = idsOf(packs);
+                                                                                return <input type="checkbox" style={box} title={tr('Select all in this table', 'මෙම වගුවේ සියල්ල තෝරන්න')}
+                                                                                    aria-label={tr(`Select all ${row.item_name}`, `${row.item_name} සියල්ල තෝරන්න`)}
+                                                                                    checked={ids.length > 0 && ids.every(id => packSel.includes(id))} disabled={ids.length === 0}
+                                                                                    onChange={e => togglePackSel(ids, e.target.checked)} />;
+                                                                            })()}
+                                                                        </th>
                                                                         <th style={cell}>{tr('Pack', 'මල්ල')}</th><th style={cell}>{tr('Customer', 'පාරිභෝගික')}</th><th style={cell}>{tr('Kg', 'කිලෝ')}</th>
                                                                         <th style={cell}>{tr('Price', 'මිල')}</th><th style={cell}>{tr('Amount', 'මුදල')}</th>
                                                                         <th style={cell}></th>
@@ -3340,7 +3395,11 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                                 </thead>
                                                                 <tbody>
                                                                     {packs.map((p, n) => (
-                                                                        <tr key={p.id ?? n}>
+                                                                        <tr key={p.id ?? n} style={packSel.includes(p.id) ? { backgroundColor: '#7f1d1d' } : undefined}>
+                                                                            <td style={{ ...cell, textAlign: 'center' }}>
+                                                                                <input type="checkbox" style={box} disabled={isTempId(p.id)} aria-label={tr(`Select pack ${n + 1}`, `මල්ල ${n + 1} තෝරන්න`)}
+                                                                                    checked={packSel.includes(p.id)} onChange={e => togglePackSel([p.id], e.target.checked)} />
+                                                                            </td>
                                                                             <td style={{ ...cell, textAlign: 'center' }}>{n + 1}</td>
                                                                             <PackCustomerCell sale={p} disabled={isTempId(p.id)} onSave={changeEntryCustomer} style={{ ...cell, padding: '1px 4px' }} />
                                                                             <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal(enteredWeight(p))}</td>
@@ -3354,6 +3413,7 @@ function SalesEntryPanel({ printMode: propPrintMode = 'a4', setPrintMode: propSe
                                                                         </tr>
                                                                     ))}
                                                                     <tr style={{ fontWeight: 'bold' }}>
+                                                                        <td style={cell}></td>
                                                                         <td style={cell}>{packs.length}</td>
                                                                         <td style={cell}></td>
                                                                         <td style={{ ...cell, textAlign: 'right' }}>{formatDecimal(packs.reduce((t, p) => t + enteredWeight(p), 0))}</td>

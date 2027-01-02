@@ -301,12 +301,12 @@ export default function ChequesPanel() {
                                         <td className="text-end">{money(c.amount)}</td>
                                         <td>
                                             {['credited', 'returned'].includes(c.payment_option) && c.given_to ? (
-                                                // Given to someone, then credited / returned: both tags
+                                                // Given to someone, then credited / returned: both tags (credited / returned first)
                                                 <button type="button" className="btn btn-sm p-0 border-0 d-inline-flex align-items-center gap-1"
                                                     aria-expanded={actionsFor === c.id} onClick={() => setActionsFor(actionsFor === c.id ? null : c.id)}
                                                     title={tr('Options', 'විකල්ප')}>
-                                                    <span className="badge fs-6 chq-given">{statusText('given')}: {c.given_to}</span>
                                                     <span className={`badge fs-6 ${statusBadge[c.payment_option]}`}>{statusText(c.payment_option)} ▾</span>
+                                                    <span className="badge fs-6 chq-given">{statusText('given')}: {c.given_to}</span>
                                                 </button>
                                             ) : (
                                             <button type="button" className={`btn btn-sm badge border-0 fs-6 ${statusBadge[c.payment_option] || 'bg-secondary'}`}

@@ -86,7 +86,9 @@ export default function StockManagementPage() {
     const [note, setNote] = useState(null); // { row, text } while the description box is open
     // Advance / hire per supplier: the same amounts as the Supplier Report's Advance / Hire Entry,
     // saved on the supplier and deducted on the supplier's next printed bill
-    const [charges, setCharges] = useState({}); // code -> { advance, hire } | { missing: true }
+    const [charges, setCharges] = useState({}); // code -> { advance, hire } | { missing: true } (still to deduct)
+    // Already deducted on this period's printed bills: shown too, so printing does not clear the boxes
+    const [used, setUsed] = useState({}); // code -> { advance, hire }
     const [chargeInput, setChargeInput] = useState({}); // code -> { advance, hire } as typed
     const [chargeSaving, setChargeSaving] = useState(null); // `${code}|advance` while saving
     // New record typed by hand (a supplier + item for this period, even with no sales)
@@ -109,6 +111,7 @@ export default function StockManagementPage() {
             const params = range ? { from: range.from, to: range.to } : {};
             const { data } = await api.get('/stock-management', { params });
             setRows(data.rows || []);
+            setUsed(data.charges_used && typeof data.charges_used === 'object' ? data.charges_used : {});
             setPeriod({ from: data.from, to: data.to, range: data.range });
             setEdits({});
         } catch (err) {
@@ -152,19 +155,22 @@ export default function StockManagementPage() {
         if (raw === undefined) return;
         const forget = () => setChargeInput(ci => ({ ...ci, [code]: { ...ci[code], [kind]: undefined } }));
         const amount = round2(Number(raw));
-        if (raw === '' || amount === (charges[code]?.[kind] ?? 0)) { forget(); return; }
+        const usedAmt = Number(used[code]?.[kind]) || 0;
+        if (raw === '' || amount === round2((charges[code]?.[kind] ?? 0) + usedAmt)) { forget(); return; }
         if (!Number.isFinite(amount) || amount < 0) {
             setMsg({ ok: false, text: tr('Enter a valid amount (0 or more).', 'වලංගු මුදලක් ඇතුළත් කරන්න (0 හෝ වැඩි).') });
             return;
         }
+        // The part already deducted on a printed bill stays; only the rest is left to deduct
+        const toDeduct = Math.max(0, round2(amount - usedAmt));
         setChargeSaving(`${code}|${kind}`);
         setMsg(null);
         try {
             const { data } = kind === 'advance'
-                ? await api.post('/suppliers/advance', { code, advance_amount: amount })
-                : await api.post('/suppliers/hire', { code, hire_amount: amount });
+                ? await api.post('/suppliers/advance', { code, advance_amount: toDeduct })
+                : await api.post('/suppliers/hire', { code, hire_amount: toDeduct });
             const saved = Number(kind === 'advance' ? data?.data?.advance_amount : data?.data?.hire_amount);
-            setCharges(c => ({ ...c, [code]: { ...c[code], missing: false, [kind]: Number.isFinite(saved) ? saved : amount } }));
+            setCharges(c => ({ ...c, [code]: { ...c[code], missing: false, [kind]: Number.isFinite(saved) ? saved : toDeduct } }));
             forget();
             setMsg({ ok: true, text: kind === 'advance'
                 ? tr(`Advance for ${code} saved. It is deducted on ${code}'s next printed bill.`, `${code} අත්තිකාරම් සුරකින ලදී. ඊළඟ මුද්‍රිත බිලෙන් අඩු කෙරේ.`)
@@ -177,11 +183,12 @@ export default function StockManagementPage() {
     };
     const chargeBox = (code, kind, label) => {
         const current = charges[code];
+        const shownAmt = current ? round2((Number(current[kind]) || 0) + (Number(used[code]?.[kind]) || 0)) : 0;
         return (
             <input className="sm-in" type="number" step="any" min="0" placeholder="0" aria-label={`${label} ${code}`}
                 title={tr(`${label} of ${code}: deducted on the next printed bill`, `${code} ${label}: ඊළඟ මුද්‍රිත බිලෙන් අඩු කෙරේ`)}
                 disabled={!current || chargeSaving === `${code}|${kind}`}
-                value={chargeInput[code]?.[kind] ?? (current?.[kind] ? String(current[kind]) : '')}
+                value={chargeInput[code]?.[kind] ?? (shownAmt ? String(shownAmt) : '')}
                 onChange={e => setChargeInput(ci => ({ ...ci, [code]: { ...ci[code], [kind]: e.target.value } }))}
                 onBlur={() => saveCharge(code, kind)} onKeyDown={enterToSave} />
         );
